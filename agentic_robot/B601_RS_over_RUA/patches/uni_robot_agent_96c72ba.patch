@@ -1,0 +1,136 @@
+diff --git a/uni_robot_agent/services/actor/registry.py b/uni_robot_agent/services/actor/registry.py
+index fc601e5..f66d2e7 100644
+--- a/uni_robot_agent/services/actor/registry.py
++++ b/uni_robot_agent/services/actor/registry.py
+@@ -35,6 +35,7 @@ _BACKENDS = {
+     "navila": BackendDefinition("navila", f"{_PACKAGE}.navila", "NaVILABackend",
+                                f"{_PACKAGE}.navila.deployment"),
+     "xpolicylab": BackendDefinition("xpolicylab", f"{_PACKAGE}.xpolicylab", "XPolicyLabBackend"),
++    "walloss05": BackendDefinition("walloss05", f"{_PACKAGE}.walloss05", "WallOSS05Backend"),
+ }
+ _ALIASES = {"pi05": "openpi"}
+ 
+diff --git a/uni_robot_agent/services/environment/client.py b/uni_robot_agent/services/environment/client.py
+index e573b15..bf6214f 100644
+--- a/uni_robot_agent/services/environment/client.py
++++ b/uni_robot_agent/services/environment/client.py
+@@ -227,7 +227,10 @@ class EnvironmentClient:
+                 episode_id=self.info.episode_id, request_id=uuid4().hex,
+                 sequence=self._next_sequence, execution_id=current_execution_id(),
+             )
+-            body = RequestEnvelope(identity=identity, payload=payload.model_dump(mode="json")).model_dump_json().encode()
++            data = payload.model_dump(mode="json")
++            if isinstance(payload, StepRequest) and payload.capture_observation:
++                data.pop("capture_observation", None)
++            body = RequestEnvelope(identity=identity, payload=data).model_dump_json().encode()
+             self._pending_identity = identity
+             try:
+                 result = json.loads(self._request("POST", path, body))
+diff --git a/uni_robot_agent/services/environment/contracts.py b/uni_robot_agent/services/environment/contracts.py
+index 989c389..83aab95 100644
+--- a/uni_robot_agent/services/environment/contracts.py
++++ b/uni_robot_agent/services/environment/contracts.py
+@@ -199,6 +199,7 @@ class StepRequest(Contract):
+ 
+     command: ActionCommand
+     expected_state_version: int = Field(ge=0, strict=True)
++    capture_observation: bool = True
+ 
+ 
+ class PreviewRequest(Contract):
+diff --git a/uni_robot_agent/services/environment/primitive.py b/uni_robot_agent/services/environment/primitive.py
+index 3a4d10d..e4225a5 100644
+--- a/uni_robot_agent/services/environment/primitive.py
++++ b/uni_robot_agent/services/environment/primitive.py
+@@ -34,7 +34,7 @@ class PrimitiveExecutor:
+         self.backend = backend
+         self.on_step = on_step
+ 
+-    def step(self, command: ActionCommand) -> dict:
++    def step(self, command: ActionCommand, *, publish_step: bool = True) -> dict:
+         """Execute exactly one pose, joint, native or whole-path command."""
+         if isinstance(command, PoseCommand):
+             receipt = self.backend.step_pose(command)
+@@ -49,7 +49,7 @@ class PrimitiveExecutor:
+             receipt = step_path(command)
+         else:  # pragma: no cover - the discriminated contract prevents this.
+             raise TypeError(f"Unsupported control command: {type(command).__name__}")
+-        if receipt.accepted and self.on_step is not None:
++        if receipt.accepted and publish_step and self.on_step is not None:
+             self.on_step(receipt.state)
+         return {
+             "accepted": receipt.accepted,
+diff --git a/uni_robot_agent/services/environment/service.py b/uni_robot_agent/services/environment/service.py
+index 65fa519..0d88a27 100644
+--- a/uni_robot_agent/services/environment/service.py
++++ b/uni_robot_agent/services/environment/service.py
+@@ -126,12 +126,15 @@ class EnvironmentService:
+         The tool layer owns any multi-step loop or stopping policy.
+         """
+         def execute() -> dict:
++            if (not request.capture_observation
++                    and "deferred_step_observation" not in self._info.capabilities):
++                raise RequestRejected("Environment does not support deferred step observations")
+             current = self.backend.read_state()
+             if current.state_version != request.expected_state_version:
+                 raise RequestRejected("Stale action proposal; capture a fresh observation")
+-            return self.primitive.step(request.command)
++            return self.primitive.step(request.command, publish_step=request.capture_observation)
+ 
+-        return self._run(identity, execute)
++        return self._run(identity, execute, capture_observation=request.capture_observation)
+ 
+     def _require_devices(self):
+         from .device_contracts import DeviceEpisodeInfo
+@@ -304,7 +307,7 @@ class EnvironmentService:
+             self._next_sequence += 1
+             self._requests[identity.request_id] = {"status": "running", "identity": identity.model_dump()}
+ 
+-    def _run(self, identity: RequestIdentity, execute: Callable[[], dict]) -> dict:
++    def _run(self, identity: RequestIdentity, execute: Callable[[], dict], *, capture_observation: bool = True) -> dict:
+         with self._motion_lock:
+             self._begin(identity)
+             try:
+@@ -331,10 +334,14 @@ class EnvironmentService:
+                                    status=500, execution_status="unknown") from error
+             snapshot = None
+             publication_error = None
+-            try:
+-                snapshot = self._capture(record=True)
+-            except Exception as error:  # noqa: BLE001 - preserve the physical receipt if publication fails.
+-                publication_error = f"{type(error).__name__}: {error}"
++            if capture_observation:
++                try:
++                    snapshot = self._capture(record=True)
++                except Exception as error:  # noqa: BLE001 - preserve the physical receipt if publication fails.
++                    publication_error = f"{type(error).__name__}: {error}"
++            else:
++                with self._state_lock:
++                    self._current_state_version = after.state_version
+             trace, archive_error = self._archive({
+                 "identity": identity.model_dump(), "state_before": before.model_dump(),
+                 "state_after": after.model_dump(), "feedback": feedback,
+diff --git a/uni_robot_agent/tools/hybrid/runner.py b/uni_robot_agent/tools/hybrid/runner.py
+index fc2a6c4..d23a763 100644
+--- a/uni_robot_agent/tools/hybrid/runner.py
++++ b/uni_robot_agent/tools/hybrid/runner.py
+@@ -126,6 +126,19 @@ class ActorRunner:
+                     if len(rows) != decision["steps"]:
+                         raise ValueError("Compiled plan does not match the selected sample budget")
+                     result = execute_prefix(episode, binding, rows, expected_state_version=proposal.state_version)
++                    if result.execution_started and (
++                        episode.latest_snapshot is None
++                        or episode.latest_snapshot.get("state_version") != episode.state.state_version
++                    ):
++                        try:
++                            post_snapshot = episode.observation()
++                            if episode.recent_observations and episode.recent_observations[-1]["state"]["state_version"] == episode.state.state_version:
++                                episode.recent_observations[-1]["snapshot_id"] = post_snapshot["snapshot_id"]
++                            if result.last_reply is not None:
++                                result.last_reply = result.last_reply.model_copy(update={"snapshot": post_snapshot})
++                        except Exception as error:  # noqa: BLE001 - preserve acknowledged execution
++                            msg = f"Post-chunk observation failed: {type(error).__name__}: {error}"
++                            archive.artifact_error = "; ".join(filter(None, (archive.artifact_error, msg)))
+                     feedback = result.public()
+                 summary["executed_actions"] += feedback["executed_actions"]
+                 summary["acknowledged_commands"] += feedback["acknowledged_commands"]

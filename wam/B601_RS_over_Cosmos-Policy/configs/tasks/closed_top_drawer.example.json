@@ -1,0 +1,10 @@
+{
+  "extends": "../real_v0.example.json",
+  "profile": "b601_drawer_step18000",
+  "task": "Grasp the cube into the closed top drawer",
+  "checkpoint_step": 18000,
+  "model_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "output_prefix": "grasp_cube_into_closed_top_drawer",
+  "endpoint": "http://127.0.0.1:8777",
+  "server_port": 8777
+}

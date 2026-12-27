@@ -1,0 +1,29 @@
+name: Hardware Adaptation / New Baseline
+description: Propose a new B601_RS_over_<Target> adaptation or hardware reproducibility enhancement
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: target
+    attributes:
+      label: Upstream Target & Pinned Commit
+      placeholder: "org/repo @ <commit-sha> (SPDX license)"
+    validations:
+      required: true
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Proposed Package Tier (see REPO_SPEC.md)
+      options:
+        - Full Reproduction Package (patch + overlay + config.sh)
+        - Lightweight Entry Package (external standalone repo)
+        - Standalone Tool Package
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Engineering Scope & Safety Notes
+      description: Describe action/observation contract, homing/safety implications, and offline verification plan.
+    validations:
+      required: true

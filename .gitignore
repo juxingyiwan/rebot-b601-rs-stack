@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# IDE / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local runtime artifacts & secrets
+.audit_blocklist.local
+*.env
+*.key
+*.pem
+native/
+tools/apriltag_camera_align/data/
+logs/
+runs/
+outputs/
+*.log
+*.pid
+*.lock
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.whl
+*.mp4

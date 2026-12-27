@@ -1,0 +1,10 @@
+{
+  "extends": "../real_v0.example.json",
+  "profile": "b601_bowl_step18000",
+  "task": "Grasp the cube to the bowl",
+  "checkpoint_step": 18000,
+  "model_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "output_prefix": "grasp_cube_to_bowl",
+  "endpoint": "http://127.0.0.1:8779",
+  "server_port": 8779
+}

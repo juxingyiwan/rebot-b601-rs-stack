@@ -1,0 +1,39 @@
+name: Bug Report
+description: Report a bug, broken reproduction script, or offline test failure
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package / Track
+      options:
+        - vla+rl/B601_RS_over_Evo-RLT
+        - agentic_robot/B601_RS_over_RUA
+        - wam/B601_RS_over_Cosmos-Policy
+        - wam/B601_RS_over_FastWAM
+        - vla/B601_RS_over_Wall-OSS-0.5
+        - tools/apriltag_camera_align
+        - Root / docs / CI
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Summary
+      description: What happened vs. what you expected?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction Steps
+      description: Exact offline commands and relevant output (redact any credentials or private host addresses).
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "OS, Python version, CUDA/PyTorch, upstream commit SHA"

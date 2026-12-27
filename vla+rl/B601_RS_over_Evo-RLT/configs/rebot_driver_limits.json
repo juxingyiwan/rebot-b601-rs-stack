@@ -1,0 +1,71 @@
+{
+  "schema": "evo-rlt.shared-rebot-driver-limits.v1",
+  "source": "Existing can0 follower baseline plus user-approved 1 degree zero-side precision margin, 2026-11-21",
+  "joint_limits_deg": {
+    "shoulder_pan": [
+      -145,
+      145
+    ],
+    "shoulder_lift": [
+      -1,
+      170
+    ],
+    "elbow_flex": [
+      -1,
+      200
+    ],
+    "wrist_flex": [
+      -80,
+      90
+    ],
+    "wrist_yaw": [
+      -90,
+      90
+    ],
+    "wrist_roll": [
+      -130,
+      130
+    ],
+    "gripper": [
+      -1,
+      270
+    ]
+  },
+  "temperature_limit_c": 70.0,
+  "automatic_home_temperature_c": 65.0,
+  "startup_temperature_upper_exclusive_c": 65.0,
+  "recording_ready_temperature_c": 64.0,
+  "calibration_start_temperature_c": 60.0,
+  "native_temperature_thresholds_c": {
+    "temp_alarm_threshold_c": 65.0,
+    "temp_overheat_threshold_c": 70.0,
+    "temp_emergency_disable_threshold_c": 70.0
+  },
+  "gripper_mit_torque_limit_nm": 3.5,
+  "gripper_mit_hold_torque_limit_nm": 1.0,
+  "firmware_limit_torque_nm": {
+    "shoulder_pan": 36.0,
+    "shoulder_lift": 36.0,
+    "elbow_flex": 36.0,
+    "wrist_flex": 14.0,
+    "wrist_yaw": 14.0,
+    "wrist_roll": 14.0,
+    "gripper": 14.0
+  },
+  "firmware_limit_cur_a": {
+    "shoulder_pan": 57.0,
+    "shoulder_lift": 57.0,
+    "elbow_flex": 57.0,
+    "wrist_flex": 16.0,
+    "wrist_yaw": 16.0,
+    "wrist_roll": 16.0,
+    "gripper": 16.0
+  },
+  "registers": {
+    "limit_torque": "0x700b",
+    "limit_cur": "0x7018"
+  },
+  "software_torque_guard": "Reject estimated native P+D+FF outside the existing follower limit_torque; no command clipping or register writes",
+  "firmware_mit_total_torque_enforcement_verified": false,
+  "diagnostic_dose_is_not_a_driver_limit": true
+}

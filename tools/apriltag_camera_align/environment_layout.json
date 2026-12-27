@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "family": "36h11",
+  "root_id": 10,
+  "image_tolerance_px": 3.0,
+  "position_tolerance_mm": 5.0,
+  "rotation_tolerance_deg": 2.0,
+  "table_integrity_mm": 8.0,
+  "table_integrity_deg": 3.0,
+  "markers": [
+    {"id": 10, "name": "桌面总基准", "group": "table", "size_mm": 90, "required": true},
+    {"id": 11, "name": "桌面校验点 A", "group": "table", "size_mm": 60, "required": true},
+    {"id": 12, "name": "桌面校验点 B", "group": "table", "size_mm": 60, "required": true},
+    {"id": 1, "name": "机械臂固定底座", "group": "robot", "size_mm": 45, "required": true},
+    {"id": 0, "name": "桌布原有标记", "group": "cloth", "size_mm": 45, "required": true},
+    {"id": 2, "name": "桌布第二角", "group": "cloth", "size_mm": 45, "required": true},
+    {"id": 3, "name": "桌布第三角", "group": "cloth", "size_mm": 45, "required": true},
+    {"id": 4, "name": "桌布第四角", "group": "cloth", "size_mm": 45, "required": true},
+    {"id": 6, "name": "第二机械臂底座（可选）", "group": "robot", "size_mm": 45, "required": false}
+  ]
+}

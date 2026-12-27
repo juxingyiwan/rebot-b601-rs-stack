@@ -1,0 +1,119 @@
+diff --git a/cosmos_policy/config/experiment/cosmos_policy_experiment_configs.py b/cosmos_policy/config/experiment/cosmos_policy_experiment_configs.py
+index ba4f98e..fddb240 100644
+--- a/cosmos_policy/config/experiment/cosmos_policy_experiment_configs.py
++++ b/cosmos_policy/config/experiment/cosmos_policy_experiment_configs.py
+@@ -486,3 +486,6 @@ def register_configs():
+             name=experiment_name,
+             node=_item,
+         )
++    from cosmos_policy.config.experiment.b601 import register_b601_configs
++
++    register_b601_configs()
+diff --git a/cosmos_policy/constants.py b/cosmos_policy/constants.py
+index 5aa60db..dca9136 100644
+--- a/cosmos_policy/constants.py
++++ b/cosmos_policy/constants.py
+@@ -25,6 +25,12 @@ Adapted from: https://github.com/user/openvla-oft/blob/main/experiments/robot/li
+ import sys
+ 
+ # Define constants for each robot platform
++B601_CONSTANTS = {
++    "NUM_ACTIONS_CHUNK": 16,
++    "ACTION_DIM": 7,
++    "PROPRIO_DIM": 7,
++}
++
+ LIBERO_CONSTANTS = {
+     "NUM_ACTIONS_CHUNK": 16,
+     "ACTION_DIM": 7,
+@@ -48,7 +54,9 @@ ALOHA_CONSTANTS = {
+ def detect_robot_platform():
+     cmd_args = " ".join(sys.argv).lower()
+ 
+-    if "libero" in cmd_args:
++    if "b601" in cmd_args:
++        return "B601"
++    elif "libero" in cmd_args:
+         return "LIBERO"
+     elif "robocasa" in cmd_args:
+         return "ROBOCASA"
+@@ -63,7 +71,9 @@ def detect_robot_platform():
+ ROBOT_PLATFORM = detect_robot_platform()
+ 
+ # Set the appropriate constants based on the detected platform
+-if ROBOT_PLATFORM == "LIBERO":
++if ROBOT_PLATFORM == "B601":
++    constants = B601_CONSTANTS
++elif ROBOT_PLATFORM == "LIBERO":
+     constants = LIBERO_CONSTANTS
+ elif ROBOT_PLATFORM == "ROBOCASA":
+     constants = ROBOCASA_CONSTANTS
+diff --git a/cosmos_policy/experiments/robot/cosmos_utils.py b/cosmos_policy/experiments/robot/cosmos_utils.py
+index 00c2845..c0a275d 100644
+--- a/cosmos_policy/experiments/robot/cosmos_utils.py
++++ b/cosmos_policy/experiments/robot/cosmos_utils.py
+@@ -537,6 +537,12 @@ def prepare_images_for_model(images: List[np.ndarray], cfg, flip_images: bool =
+     Returns:
+         np.ndarray: Processed images ready for the model
+     """
++    if getattr(cfg, "suite", None) == "b601":
++        from cosmos_policy.datasets.b601_common import preprocess_rgb
++
++        if flip_images or cfg.flip_images or cfg.use_jpeg_compression or cfg.trained_with_image_aug:
++            raise ValueError("B601 v0 requires its fixed RGB preprocessing contract")
++        return np.stack([preprocess_rgb(image) for image in images])
+     images = np.stack(images, axis=0)  # (T, H, W, C)
+     # Check that the images have the right format
+     check_images_format(images)
+@@ -897,7 +903,7 @@ def get_action(
+         #  - RoboCasa: 1 wrist image, 1 primary (third-person) image, 1 secondary (third-person) image
+         #  - ALOHA: 2 wrist images, 1 primary (third-person) image
+         IMAGE_IDX, IMAGE2_IDX, WRIST_IMAGE_IDX, WRIST_IMAGE2_IDX = -1, -1, -1, -1
+-        if cfg.suite == "libero":
++        if cfg.suite in ("libero", "b601"):
+             all_camera_images = [
+                 obs["wrist_image"],
+                 obs["primary_image"],
+@@ -934,7 +940,12 @@ def get_action(
+         if cfg.use_proprio:
+             proprio = obs["proprio"]
+             if cfg.normalize_proprio:
+-                proprio = rescale_proprio(proprio, dataset_stats, non_negative_only=False, scale_multiplier=1.0)
++                if cfg.suite == "b601":
++                    from cosmos_policy.datasets.b601_common import normalize
++
++                    proprio = normalize(proprio, dataset_stats, "proprio")
++                else:
++                    proprio = rescale_proprio(proprio, dataset_stats, non_negative_only=False, scale_multiplier=1.0)
+ 
+         # Build the raw image sequence that will be fed to the model (and the VAE tokenizer)
+         image_sequence = []
+@@ -1126,7 +1137,9 @@ def get_action(
+         )
+         actions = (
+             extract_action_chunk_from_latent_sequence(
+-                generated_latent_with_action, action_shape=(cfg.chunk_size, ACTION_DIM), action_indices=action_indices
++                generated_latent_with_action,
++                action_shape=(cfg.chunk_size, getattr(cfg, "action_dim", ACTION_DIM)),
++                action_indices=action_indices
+             )
+             .to(torch.float32)
+             .cpu()
+@@ -1141,7 +1154,7 @@ def get_action(
+         # extract future state and value predictions from the generated sample now
+         if generate_future_state_and_value_in_parallel:
+             # Get indices in the generated sample to replace with the original (pre-injection) latent frames so that VAE decoding produces correct images
+-            if cfg.suite == "libero":
++            if cfg.suite in ("libero", "b601"):
+                 INDICES_TO_REPLACE = [
+                     0,
+                     1,
+@@ -1288,7 +1301,7 @@ def get_future_state_prediction(
+ 
+     with torch.inference_mode():
+         # Get indices in the generated sample to replace with the original (pre-injection) latent frames so that VAE decoding produces correct images
+-        if cfg.suite == "libero":
++        if cfg.suite in ("libero", "b601"):
+             INDICES_TO_REPLACE = [
+                 0,
+                 1,

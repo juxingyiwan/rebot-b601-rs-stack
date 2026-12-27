@@ -1,0 +1,96 @@
+{
+  "robot_id": "follower1",
+  "can_channel": "can0",
+  "can_bitrate": 1000000,
+  "usb_path": "<your-can-adapter-usb-bus-path>",
+  "motor_identities": {
+    "1": "<motor-1-uid>",
+    "2": "<motor-2-uid>",
+    "3": "<motor-3-uid>",
+    "4": "<motor-4-uid>",
+    "5": "<motor-5-uid>",
+    "6": "<motor-6-uid>",
+    "7": "<motor-7-uid>"
+  },
+  "calibration_dir": "/path/to/b601_calibration/follower1",
+  "calibration_sha256": "<sha256-of-your-calibration-file>",
+  "lock_paths": [
+    "/tmp/rebot-can0.lock"
+  ],
+  "task": "Unscrew the light bulb without letting it drop and place it inside the black rectangular box.",
+  "task_id": "screw-bulb",
+  "policy_frame_mode": "hardware_native_zero",
+  "cameras": {
+    "front": {
+      "device": "/dev/v4l/by-id/<front-camera-by-id>",
+      "width": 640,
+      "height": 480,
+      "fps": 30,
+      "fourcc": "MJPG"
+    },
+    "side": {
+      "device": "/dev/v4l/by-id/<side-camera-by-id>",
+      "width": 640,
+      "height": 480,
+      "fps": 30,
+      "fourcc": "MJPG"
+    },
+    "extra": {
+      "front_low": {
+        "device": "/dev/v4l/by-id/<front-low-camera-by-id>",
+        "width": 640,
+        "height": 480,
+        "fps": 30,
+        "fourcc": "MJPG"
+      }
+    },
+    "capture_mode": "sequential",
+    "sequential_warmup_frames": 3,
+    "has_calibration": false
+  },
+  "thermal": {
+    "startup_max_c": 115.0,
+    "auto_home_c": 115.0,
+    "hard_disable_c": 125.0,
+    "debounce_frames": 5
+  },
+  "tracking": {
+    "soft_error_deg": 25.0,
+    "hard_error_deg": 40.0,
+    "max_wait_s": 10.0
+  },
+  "motion": {
+    "hz": 30,
+    "arm_speed_deg_s": 45.0,
+    "gripper_speed_deg_s": 60.0,
+    "ik_pos_tol_m": 0.002,
+    "ik_rot_tol_rad": 0.02,
+    "max_segment_joint_jump_rad": 0.45,
+    "max_steps": 3600,
+    "max_enabled_duration_s": 1800.0,
+    "control_gap_timeout_s": 0.5,
+    "feedback_stale_s": 0.12
+  },
+  "tcp": {
+    "offset_xyz_m": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "offset_rpy_rad": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "rotation_radius_m": 0.12
+  },
+  "shutdown": {
+    "release_gripper_before_home": true,
+    "release_opening": 0.85,
+    "gripper_clamped_threshold_deg": 180.0,
+    "home_timeout_s": 65.0,
+    "front_home_limit_m": 0.5,
+    "front_home_clearance_m": 0.03,
+    "homing_client_dir": null
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "extends": "../real_v0.example.json",
+  "profile": "b601_pen_step18000",
+  "task": "Grasp the pen to the box",
+  "checkpoint_step": 18000,
+  "model_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "output_prefix": "grasp_pen_to_box",
+  "endpoint": "http://127.0.0.1:8778",
+  "server_port": 8778
+}

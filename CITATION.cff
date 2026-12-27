@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: "ReBot B601-RS Embodied AI Stack"
+message: "If you use this repository or reference its engineering notes in your work, please cite it using the metadata below."
+type: software
+authors:
+  - alias: juxingyiwan
+repository-code: "https://github.com/juxingyiwan/rebot-b601-rs-stack"
+url: "https://github.com/juxingyiwan/rebot-b601-rs-stack"
+license: Apache-2.0
+version: "1.0.0"
+date-released: "2026-12-27"
+keywords:
+  - embodied-ai
+  - robotics
+  - vla
+  - reinforcement-learning
+  - world-model
+  - lerobot
+  - manipulation
+  - seeed-rebot
