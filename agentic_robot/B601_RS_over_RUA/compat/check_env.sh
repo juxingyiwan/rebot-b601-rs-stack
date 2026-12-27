@@ -7,7 +7,7 @@ PKG_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # shellcheck source=/dev/null
 source "$PKG_ROOT/config.sh"
 
-echo "=== Open-RUA B601-RS Environment Check ==="
+echo "=== uni-robot-agent B601-RS Environment Check ==="
 echo "RUA_REPO : $RUA_REPO"
 echo "PY_B601  : $PY_B601"
 echo "PY_ACTOR : $PY_ACTOR"

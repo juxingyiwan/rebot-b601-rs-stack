@@ -1,6 +1,6 @@
 [← Back to Repository Root](../README.md) · [Package README](../agentic_robot/B601_RS_over_RUA/README.md)
 
-# Open-RUA (`uni-robot-agent`) × ReBot B601-RS: Hybrid Embodied Agent
+# uni-robot-agent × ReBot B601-RS: Hybrid Embodied Agent
 
 Built on [`Open-RUA/uni-robot-agent`](https://github.com/Open-RUA/uni-robot-agent) (`main` @ `96c72ba`), this integration adapts an embodied VLM planner to the physical **Seeed ReBot B601-RS**, supporting both **Direct** analytical control (`direct`, `clean`, `readonly`) and **Hybrid** orchestration (`hybrid`, `clean_hybrid`) combining high-level VLM reasoning with a standalone local **`Wall-OSS-0.5`** Actor service.
 
@@ -66,6 +66,6 @@ flowchart LR
 
 | Standard Indoor Lighting (`60.2 s` from `23:26` run) | Daylight / Sunlight & Shadows (`57.8 s` from `18:50` run) |
 | :---: | :---: |
-| ![Open-RUA indoor unscrew and place](../assets/rua/rua_unscrew_bulb_to_box_indoor.gif) | ![Open-RUA daylight unscrew and place](../assets/rua/rua_unscrew_bulb_to_box_daylight.gif) |
+| ![uni-robot-agent indoor unscrew and place](../assets/rua/rua_unscrew_bulb_to_box_indoor.gif) | ![uni-robot-agent daylight unscrew and place](../assets/rua/rua_unscrew_bulb_to_box_daylight.gif) |
 
 > Internal API relay adapters, private endpoints, and credentials are omitted from `agentic_robot/B601_RS_over_RUA/`; connect any standard OpenAI- or DeepSeek-compatible endpoint via `UNI_ROBOT_AGENT_API_KEY` and `--provider-url`.

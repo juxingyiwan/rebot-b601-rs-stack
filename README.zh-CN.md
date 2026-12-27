@@ -17,7 +17,7 @@
 
 <p>
   <a href="README.md"><strong>English</strong></a> ·
-  <a href="#open-rua">Open-RUA</a> ·
+  <a href="#uni-robot-agent">uni-robot-agent</a> ·
   <a href="#evo-rlt">Evo-RLT</a> ·
   <a href="#wam">世界动作模型</a> ·
   <a href="#vla">Wall-OSS-0.5</a> ·
@@ -27,9 +27,9 @@
 
 </div>
 
-<a id="open-rua"></a>
+<a id="uni-robot-agent"></a>
 
-## 混合具身智能体 — Open-RUA
+## 混合具身智能体 — uni-robot-agent
 
 单张 **RTX 3090** 三进程隔离：解耦 B601 硬件服务（`:18830`）、零依赖纯 PyTorch `Wall-OSS-0.5` Actor（`:18834`）与 VLM Agent CLI（`:8765`）。上游仅做极简补丁（`6` 个文件、**`+35 / -10`** 行）引入 `deferred_step_observation`，消除 3 路串行相机在 `30 Hz` 动作块中的重开顿挫，配套纯 NumPy FK/DLS-IK/SLERP 与 **`verified_mode0`** 原子停机（`32/32` B601 + `5/5` Actor + `41` Agent 单测通过）。
 
@@ -37,7 +37,7 @@
 
 | 标准室内光（`60.2 s` 剪辑版） | 日光 / 强阴影扰动（`57.8 s` 剪辑版） |
 | :---: | :---: |
-| ![Open-RUA 室内光拧灯泡入盒](assets/rua/rua_unscrew_bulb_to_box_indoor.gif) | ![Open-RUA 日光阴影拧灯泡入盒](assets/rua/rua_unscrew_bulb_to_box_daylight.gif) |
+| ![uni-robot-agent 室内光拧灯泡入盒](assets/rua/rua_unscrew_bulb_to_box_indoor.gif) | ![uni-robot-agent 日光阴影拧灯泡入盒](assets/rua/rua_unscrew_bulb_to_box_daylight.gif) |
 
 [复现包](agentic_robot/B601_RS_over_RUA/README.md) · [快速上手](agentic_robot/B601_RS_over_RUA/QUICKSTART.md) · [三进程架构报告](docs/rua_hybrid_agent.md)
 

@@ -1,6 +1,6 @@
 [← Back to Repository Root](../../README.md) · [Agentic Robot](../README.md) · [QUICKSTART](QUICKSTART.md)
 
-# B601-RS × Open-RUA (`uni-robot-agent`)
+# B601-RS × `uni-robot-agent`
 
 > **Status**: `Available` (sanitized patch, overlay, compat scripts, config templates & unit tests populated)  
 > Upstream baseline: [`Open-RUA/uni-robot-agent`](https://github.com/Open-RUA/uni-robot-agent) (`main` @ `96c72ba9dc6f840deac8ff5cba001c91f4100bd2`)
@@ -11,7 +11,7 @@ Hybrid embodied VLM planner + local VLA actor integration for **Seeed ReBot B601
 - **Process 2 (`:18834`)**: Standalone zero-dependency PyTorch **`Wall-OSS-0.5`** Actor backend (`uni_robot_agent.actor.v3`, zero `evo_rlt` / `lerobot` imports).
 - **Process 3 (`:8765`)**: Agent CLI & Web Monitor supporting `direct`, `clean`, `readonly`, `hybrid`, and `clean_hybrid`.
 
-Technical report: [Open-RUA Hybrid Agent Deep Dive](../../docs/rua_hybrid_agent.md)
+Technical report: [uni-robot-agent Hybrid Agent Deep Dive](../../docs/rua_hybrid_agent.md)
 
 ## Real-Robot Demonstrations
 
@@ -19,7 +19,7 @@ Direct `clean` mode (`"Unscrew the light bulb without letting it drop and place 
 
 | Standard Indoor Lighting (`60.2 s` highlight) | Daylight / Sunlight & Shadows (`57.8 s` highlight) |
 | :---: | :---: |
-| ![Open-RUA indoor unscrew and place](../../assets/rua/rua_unscrew_bulb_to_box_indoor.gif) | ![Open-RUA daylight unscrew and place](../../assets/rua/rua_unscrew_bulb_to_box_daylight.gif) |
+| ![uni-robot-agent indoor unscrew and place](../../assets/rua/rua_unscrew_bulb_to_box_indoor.gif) | ![uni-robot-agent daylight unscrew and place](../../assets/rua/rua_unscrew_bulb_to_box_daylight.gif) |
 
 ## Package Layout
 

@@ -1,6 +1,6 @@
 [← Package README](README.md) · [Repository Root](../../README.md)
 
-# B601-RS × Open-RUA — QUICKSTART
+# B601-RS × `uni-robot-agent` — QUICKSTART
 
 > **Status**: Ready (patch, overlay, compat helpers, sanitized config templates & 5 test suites populated).  
 > **Hardware prerequisites** (real-robot only): `lerobot_robot_seeed_b601` (`MIT`) + SocketCAN `1 Mbps` (`can0`) — see [`data/README.md`](../../data/README.md#0-hardware-driver-prerequisites).

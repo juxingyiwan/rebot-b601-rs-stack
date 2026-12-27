@@ -17,7 +17,7 @@
 
 <p>
   <a href="README.zh-CN.md"><strong>中文</strong></a> ·
-  <a href="#open-rua">Open-RUA</a> ·
+  <a href="#uni-robot-agent">uni-robot-agent</a> ·
   <a href="#evo-rlt">Evo-RLT</a> ·
   <a href="#wam">World Action Models</a> ·
   <a href="#vla">Wall-OSS-0.5</a> ·
@@ -27,9 +27,9 @@
 
 </div>
 
-<a id="open-rua"></a>
+<a id="uni-robot-agent"></a>
 
-## Hybrid Embodied Agent — Open-RUA
+## Hybrid Embodied Agent — uni-robot-agent
 
 Three-process isolation on a single **RTX 3090**: decouples the B601 hardware server (`:18830`), a zero-dependency pure-PyTorch `Wall-OSS-0.5` Actor (`:18834`), and the VLM Agent CLI (`:8765`). A minimal upstream patch (**`+35 / -10`** lines across `6` files) adds `deferred_step_observation` for stutter-free `30 Hz` chunks over 3 sequential USB cameras, paired with pure-NumPy FK/DLS-IK/SLERP and **`verified_mode0`** shutdown (`32/32` B601 + `5/5` Actor + `41` Agent tests).
 
@@ -37,7 +37,7 @@ Three-process isolation on a single **RTX 3090**: decouples the B601 hardware se
 
 | Standard Indoor Lighting (`60.2 s` highlight) | Daylight & Strong Shadows (`57.8 s` highlight) |
 | :---: | :---: |
-| ![Open-RUA indoor unscrew and place](assets/rua/rua_unscrew_bulb_to_box_indoor.gif) | ![Open-RUA daylight unscrew and place](assets/rua/rua_unscrew_bulb_to_box_daylight.gif) |
+| ![uni-robot-agent indoor unscrew and place](assets/rua/rua_unscrew_bulb_to_box_indoor.gif) | ![uni-robot-agent daylight unscrew and place](assets/rua/rua_unscrew_bulb_to_box_daylight.gif) |
 
 [Package](agentic_robot/B601_RS_over_RUA/README.md) · [Quickstart](agentic_robot/B601_RS_over_RUA/QUICKSTART.md) · [3-Process Architecture Report](docs/rua_hybrid_agent.md)
 

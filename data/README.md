@@ -6,7 +6,7 @@ All packages in this repository share a common **Seeed ReBot B601-RS** 7-DoF har
 
 ## 0. Hardware Driver Prerequisites
 
-All physical real-robot packages (`Evo-RLT`, `Open-RUA`, `Cosmos Policy`) depend on the Seeed ReBot B601-RS LeRobot driver plugin:
+All physical real-robot packages (`Evo-RLT`, `uni-robot-agent`, `Cosmos Policy`) depend on the Seeed ReBot B601-RS LeRobot driver plugin:
 
 - **Driver package**: `lerobot_robot_seeed_b601` (`MIT`, from [`Seeed-Projects/reBot-DevArm`](https://github.com/Seeed-Projects/reBot-DevArm); pulls `lerobot`, `motorbridge`, and `python-can`).
 - **Linux SocketCAN setup** (required before any real-robot run; never needed for offline tests):
@@ -18,7 +18,7 @@ sudo ip link set can0 up
 # sudo ip link set can1 type can bitrate 1000000 && sudo ip link set can1 up
 ```
 
-**Thermal cutoff policy note**: `lerobot_robot_seeed_b601` (`config_seeed_b601_rs_follower.py`) exposes native RobStride MOSFET (`t_mos`) thresholds of `115°C` alarm / `125°C` overheat / `135°C` emergency disable, which **Open-RUA** uses as defaults (`startup_max_c=115.0`, `auto_home_c=115.0`, `hard_disable_c=125.0`). **Evo-RLT** intentionally enforces a stricter conservative envelope (`65.0°C` auto-home / `70.0°C` hard limit in `configs/rebot_driver_limits.json`) for prolonged dual-CAN HIL sessions.
+**Thermal cutoff policy note**: `lerobot_robot_seeed_b601` (`config_seeed_b601_rs_follower.py`) exposes native RobStride MOSFET (`t_mos`) thresholds of `115°C` alarm / `125°C` overheat / `135°C` emergency disable, which **`uni-robot-agent`** uses as defaults (`startup_max_c=115.0`, `auto_home_c=115.0`, `hard_disable_c=125.0`). **Evo-RLT** intentionally enforces a stricter conservative envelope (`65.0°C` auto-home / `70.0°C` hard limit in `configs/rebot_driver_limits.json`) for prolonged dual-CAN HIL sessions.
 
 ## 1. Hardware Interface Baseline
 
@@ -27,7 +27,7 @@ sudo ip link set can0 up
 | Follower Arm | Seeed ReBot B601-RS (6 arm joints + 1 gripper) | Driver direction/gear scale: `[1, 1, -1, -1, -1, 1, 6]` |
 | SocketCAN | `can0` @ `1 Mbps` | Dual-CAN HIL leader arm uses `can1` @ `1 Mbps` |
 | Leader Arm (Collection) | ReBot 102 (`/dev/ttyACM0`) or isomorphic RS leader (`can1`) | Needed only for teleoperation / HIL collection |
-| USB Cameras | `640×480 @ 30 FPS`, MJPG (V4L2) | `front` / `top` + `side` / `wrist` (+ optional `front_low` for Open-RUA) |
+| USB Cameras | `640×480 @ 30 FPS`, MJPG (V4L2) | `front` / `top` + `side` / `wrist` (+ optional `front_low` for `uni-robot-agent`) |
 
 ## 2. Joint Ordering
 

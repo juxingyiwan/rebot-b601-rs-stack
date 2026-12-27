@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Run hardware-free Open-RUA B601-RS and Wall-OSS-0.5 Actor tests inside $RUA_REPO.
+# Run hardware-free uni-robot-agent B601-RS and Wall-OSS-0.5 Actor tests inside $RUA_REPO.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PKG_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # shellcheck source=/dev/null

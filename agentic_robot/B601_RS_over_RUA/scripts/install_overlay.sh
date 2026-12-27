@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Apply, verify (--check), or revert (--revert) the B601-RS Open-RUA patch,
+# Apply, verify (--check), or revert (--revert) the B601-RS uni-robot-agent patch,
 # overlay/, and tests/ into $RUA_REPO (cloned at pinned commit 96c72ba).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

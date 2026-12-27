@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  B601-RS x Open-RUA (uni-robot-agent) — Single Configuration Entry (Template)
+#  B601-RS x uni-robot-agent — Single Configuration Entry (Template)
 #  Usage: source ./config.sh
 #  Every variable uses ${VAR:-default} so callers may override via env.
 # =============================================================================
