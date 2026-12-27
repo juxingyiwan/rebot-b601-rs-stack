@@ -12,6 +12,12 @@ Real-robot offline-to-online reinforcement learning adaptation for **Seeed ReBot
 
 Technical reports: [Evo-RLT Deep Dive](../../docs/evo_rlt_deep_dive.md) · [ScrewBulb Contact Mechanics](../../docs/evo_rlt_screw_bulb_mechanics.md)
 
+## Real-Robot HIL Demonstrations
+
+| `Cube2Box` HIL (Exp G2 `r02`, `1.5×`) | `ScrewBulb` HIL (`r01`, `3×`) |
+| :---: | :---: |
+| ![Evo-RLT Cube2Box HIL](../../assets/evo_rlt/evo_rlt_cube2box_hil.gif) | ![Evo-RLT ScrewBulb HIL](../../assets/evo_rlt/evo_rlt_screw_bulb_hil.gif) |
+
 ## Reading Route
 
 | Goal | Document |

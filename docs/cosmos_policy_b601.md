@@ -43,3 +43,15 @@ Pure **Seeed ReBot B601-RS** real-robot adaptation built on [`NVlabs/cosmos-poli
   - **Forward-constrained homing**: `front_home` + `NativeHome` sweep synced across the B601 hardware stack.
   - **Active gripper-zero refinement**: stalls aborted safely with diagnostics preserved.
   - **Deterministic `Robot Init` perturbation**: configurable 6-axis L2 radius (`0..0.5 rad`), fixed `--seed` and `--variant`, and arrival tolerance/hold verification for reproducible case comparisons.
+
+---
+
+## 4. Real-Robot Demonstrations (Pure B601-RS, `3×`)
+
+| `Grasp the cube to the bowl` | `Grasp the pen to the box` | `Grasp the cube into the closed top drawer` |
+| :---: | :---: | :---: |
+| ![Cosmos Policy cube to bowl](../assets/cosmos_policy/cosmos_cube_to_bowl.gif) | ![Cosmos Policy pen to box](../assets/cosmos_policy/cosmos_pen_to_box.gif) | ![Cosmos Policy cube into drawer](../assets/cosmos_policy/cosmos_cube_into_drawer.gif) |
+
+### World-Model Future Imagination (`t+16`, `Robot Init`)
+
+![Cosmos Policy WAM future prediction](../assets/cosmos_policy/cosmos_wam_future_drawer.gif)

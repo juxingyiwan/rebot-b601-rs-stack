@@ -51,6 +51,12 @@ Offline-to-online **RL-Token + Chunk Actor-Critic** post-training over dual-CAN 
 - **Real-time `30 Hz` loop** — `defer_encoding` online replay (**`1.65 ms`**), lazy inference tokenization (**`55.6 → 1.54 ms`**, `36×` faster), and `arm_startup_warmup` RTC generation isolation.
 - **Contact-safe mechanics** — 1:1 CAD dual-view projections and real-robot torque telemetry (`n=1,429` steps) show shallow grasp drift (`+17–24 mm`) amplifies parasitic lateral wrench **`3.0×`** (`1.15 → 3.45 Nm`, peak **`7.86 Nm`**).
 
+| `Cube2Box` HIL (Exp G2 `r02`, `1.5×`) | `ScrewBulb` HIL (`r01`, `3×`) |
+| :---: | :---: |
+| ![Evo-RLT Cube2Box HIL](assets/evo_rlt/evo_rlt_cube2box_hil.gif) | ![Evo-RLT ScrewBulb HIL](assets/evo_rlt/evo_rlt_screw_bulb_hil.gif) |
+
+**Contact mechanics & parasitic wrench analysis:**
+
 | E27 Shell Deformation (Front CAD) | Open-Side Slip Ejection (Side CAD) | Measured Parasitic Wrench |
 | :---: | :---: | :---: |
 | ![E27 deformation schematic](assets/evo_rlt/fig0_bulb_damage_schematic_clean.png) | ![Bulb slip schematic](assets/evo_rlt/fig0_bulb_slip_schematic_clean.png) | ![Parasitic wrench telemetry](assets/evo_rlt/fig1_bulb_parasitic_wrench.png) |
@@ -74,6 +80,21 @@ Two distinct video-world-model action architectures adapted and verified on the 
 
 - **`Cosmos Policy` (Pure B601-RS)** — `Cosmos-Predict2-2B` trained on `200` tabletop demos (`85,973` frames, true `t+16` future observations) with `16×7` joint chunks, `5`-step denoising, `8`-step exec @ `30 Hz`, loopback HTTP server/client split, `front_home`, deterministic `Robot Init` perturbation, and **`278`** passing offline client tests.
 - **`FastWAM`** — `Wan2.2-TI2V-5B` + `ActionDiT` predicting `7`-D base-frame EE-delta anchored to live measured FK, with Guided RTC, SHA-256 provenance audit, and **`432`** CPU regression tests.
+
+**Cosmos Policy (Pure B601-RS, `3×`):**
+
+| `Grasp the cube to the bowl` | `Grasp the pen to the box` | `Grasp the cube into the closed top drawer` |
+| :---: | :---: | :---: |
+| ![Cosmos Policy cube to bowl](assets/cosmos_policy/cosmos_cube_to_bowl.gif) | ![Cosmos Policy pen to box](assets/cosmos_policy/cosmos_pen_to_box.gif) | ![Cosmos Policy cube into drawer](assets/cosmos_policy/cosmos_cube_into_drawer.gif) |
+
+<details>
+<summary>Cosmos-Predict2-2B world-model future imagination (`t+16`, Robot Init)</summary>
+
+![Cosmos Policy WAM future prediction](assets/cosmos_policy/cosmos_wam_future_drawer.gif)
+
+</details>
+
+**FastWAM (Guided RTC, `1×`):**
 
 | `Grasp the cube to the bowl` | `Grasp the pen to the box` | `Grasp the cube into the closed top drawer` |
 | :---: | :---: | :---: |

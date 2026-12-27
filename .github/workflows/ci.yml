@@ -67,3 +67,35 @@ jobs:
             tests/test_transport_retry.py \
             tests/test_unfiltered_actions.py \
             tests/test_zero_servo.py
+
+  uni-robot-agent-b601-tests:
+    name: uni-robot-agent B601 Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Clone pinned uni-robot-agent baseline
+        run: |
+          git clone https://github.com/Open-RUA/uni-robot-agent.git /tmp/uni-robot-agent
+          git -C /tmp/uni-robot-agent checkout 96c72ba9dc6f840deac8ff5cba001c91f4100bd2
+      - name: Apply and verify B601-RS overlay & patch
+        env:
+          RUA_REPO: /tmp/uni-robot-agent
+        run: |
+          bash agentic_robot/B601_RS_over_RUA/scripts/install_overlay.sh
+          bash agentic_robot/B601_RS_over_RUA/scripts/install_overlay.sh --check
+      - name: Install pure-Python dependencies
+        run: pip install numpy pillow pydantic jsonschema httpx fastapi uvicorn rich python-multipart pytest
+      - name: Run hardware-free B601 kinematics, safety, integration & hybrid tests
+        working-directory: /tmp/uni-robot-agent
+        env:
+          PYTHONPATH: /tmp/uni-robot-agent
+          CUDA_VISIBLE_DEVICES: ""
+        run: |
+          python -m pytest -q \
+            tests/test_rebot_b601_kinematics.py \
+            tests/test_rebot_b601_safety.py \
+            tests/test_rebot_b601_integration.py \
+            tests/test_rebot_b601_hybrid.py

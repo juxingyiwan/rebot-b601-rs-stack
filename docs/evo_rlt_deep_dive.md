@@ -99,6 +99,12 @@ Returning to upstream-aligned defaults resolved both instability and drift:
 | **`r01`** | `10` episodes, `365` transitions | `offline 0.50` / `r01 0.50` | **`3/10` (30%)** |
 | **`r02`** | `10` episodes, `339` transitions | `offline 0.50` / `r01 0.2592` / `r02 0.2408` | **`7/10` (70%)** (loss `-0.058`) |
 
+### Real-Robot HIL Demonstrations
+
+| `Cube2Box` HIL (Exp G2 `r02`, `1.5×`) | `ScrewBulb` HIL (`r01`, `3×`) |
+| :---: | :---: |
+| ![Evo-RLT Cube2Box HIL](../assets/evo_rlt/evo_rlt_cube2box_hil.gif) | ![Evo-RLT ScrewBulb HIL](../assets/evo_rlt/evo_rlt_screw_bulb_hil.gif) |
+
 ---
 
 ## 4. `ScrewBulb`: `Wall-OSS-0.5` Chunk-Anchor Relative-Action RLT

@@ -13,6 +13,19 @@ Pure **Seeed ReBot B601-RS** real-robot adaptation of `Cosmos-Predict2-2B` (poli
 
 Technical report: [`docs/cosmos_policy_b601.md`](../../docs/cosmos_policy_b601.md)
 
+## Real-Robot Demonstrations (Pure B601-RS, `3×`)
+
+| `Grasp the cube to the bowl` | `Grasp the pen to the box` | `Grasp the cube into the closed top drawer` |
+| :---: | :---: | :---: |
+| ![Cosmos Policy cube to bowl](../../assets/cosmos_policy/cosmos_cube_to_bowl.gif) | ![Cosmos Policy pen to box](../../assets/cosmos_policy/cosmos_pen_to_box.gif) | ![Cosmos Policy cube into drawer](../../assets/cosmos_policy/cosmos_cube_into_drawer.gif) |
+
+<details>
+<summary>Cosmos-Predict2-2B world-model future imagination (`t+16`, Robot Init)</summary>
+
+![Cosmos Policy WAM future prediction](../../assets/cosmos_policy/cosmos_wam_future_drawer.gif)
+
+</details>
+
 ## Package Layout
 
 ```text

@@ -51,6 +51,12 @@
 - **`30 Hz` 实时系统** — `defer_encoding` 在线回放（**`1.65 ms`**）、推理懒分词（**`55.6 → 1.54 ms`**，`36×` 加速）与 `arm_startup_warmup` RTC 代际隔离。
 - **接触安全力学** — 1:1 CAD 双视角投影与真机力矩遥测（`n=1,429` 步）证实浅抓上漂（`+17–24 mm`）将侧向寄生弯矩放大 **`3.0×`**（`1.15 → 3.45 Nm`，峰 **`7.86 Nm`**）。
 
+| `Cube2Box` HIL（Exp G2 `r02`，`1.5×`） | `ScrewBulb` HIL（`r01`，`3×`） |
+| :---: | :---: |
+| ![Evo-RLT Cube2Box HIL](assets/evo_rlt/evo_rlt_cube2box_hil.gif) | ![Evo-RLT ScrewBulb HIL](assets/evo_rlt/evo_rlt_screw_bulb_hil.gif) |
+
+**接触力学与寄生弯矩机理：**
+
 | E27 螺口形变（正视图 CAD） | 光滑圆体侧面滑脱（侧视图 CAD） | 寄生侧向弯矩实测遥测 |
 | :---: | :---: | :---: |
 | ![E27 螺口形变原理](assets/evo_rlt/fig0_bulb_damage_schematic_clean.png) | ![灯泡侧面滑脱原理](assets/evo_rlt/fig0_bulb_slip_schematic_clean.png) | ![寄生弯矩实测](assets/evo_rlt/fig1_bulb_parasitic_wrench.png) |
@@ -74,6 +80,21 @@
 
 - **`Cosmos Policy`（纯 B601 真机适配）** — 基于 `Cosmos-Predict2-2B` 在 `200` 集桌面真机数据（`85,973` 帧、真实 `t+16` 未来观测）上微调，`16×7` 关节块、`5` 步去噪、`8` 步执行 @ `30 Hz`，HTTP 服务客户端解耦、`front_home`、确定性 `Robot Init` 扰动与 **`278`** 项离线单测通过。
 - **`FastWAM`** — `Wan2.2-TI2V-5B` + `ActionDiT` 预测 `7` 维基座系 EE-Delta 并实时锚定实测 FK，配套 Guided RTC、SHA-256 源码溯源审计与 **`432`** 项 CPU 回归测试。
+
+**Cosmos Policy（纯 B601-RS 真机，`3×`）：**
+
+| `Grasp the cube to the bowl` | `Grasp the pen to the box` | `Grasp the cube into the closed top drawer` |
+| :---: | :---: | :---: |
+| ![Cosmos Policy cube to bowl](assets/cosmos_policy/cosmos_cube_to_bowl.gif) | ![Cosmos Policy pen to box](assets/cosmos_policy/cosmos_pen_to_box.gif) | ![Cosmos Policy cube into drawer](assets/cosmos_policy/cosmos_cube_into_drawer.gif) |
+
+<details>
+<summary>Cosmos-Predict2-2B 世界模型未来帧想象（`t+16`，Robot Init）</summary>
+
+![Cosmos Policy WAM 未来预测](assets/cosmos_policy/cosmos_wam_future_drawer.gif)
+
+</details>
+
+**FastWAM（Guided RTC，`1×`）：**
 
 | `Grasp the cube to the bowl` | `Grasp the pen to the box` | `Grasp the cube into the closed top drawer` |
 | :---: | :---: | :---: |
