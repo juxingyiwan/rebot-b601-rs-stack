@@ -440,7 +440,10 @@ class DecoupledB601AdapterTests(unittest.TestCase):
                 [{"instance_id": ARM_INSTANCE, "capability": "move_joints", "action": {"positions": [0.0] * 6, "gripper": 1.5}}]
             )
             self.assertFalse(p_bad_grip["ok"])
-            self.assertEqual(p_bad_grip["reason"], "gripper_out_of_limits")
+            self.assertIn("out of range", p_bad_grip["reason"])
+            p_backend_bad_grip = backend.preview_joints([0.0] * 6, 1.5)
+            self.assertFalse(p_backend_bad_grip["ok"])
+            self.assertEqual(p_backend_bad_grip["reason"], "gripper_out_of_limits")
 
             # return_home(gripper_completion="hold") must preserve clamped gripper instead of releasing
             adapter.execute(

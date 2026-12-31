@@ -334,7 +334,21 @@ class RebotB601SafetyTest(unittest.TestCase):
         cfg = make_test_cfg()
         hw = RealB601Hardware(cfg)
         hw._robot = _ForbiddenSafeZero()
-        state = np.array([22.8, 108.0, 83.0, -65.5, -0.2, 80.6, 150.0], dtype=np.float64)
+        # Pose at lift=108 deg starts at x=0.302 m yet Stage 1 (pan/wrist -> 0) sweeps to x=0.593 m > 0.47 m.
+        sweeping_pose = np.array([22.8, 108.0, 83.0, -65.5, -0.2, 80.6, 150.0], dtype=np.float64)
+        self.assertGreater(
+            len(
+                hw.kinematics.plan_front_retreat(
+                    sweeping_pose,
+                    forward_limit_m=cfg.shutdown.front_home_limit_m,
+                    clearance_m=cfg.shutdown.front_home_clearance_m,
+                )
+            ),
+            0,
+        )
+
+        # Safe pose at lift=75 deg keeps Stage 1 peak +X at 0.464 m <= 0.47 m (no front retreat needed).
+        state = np.array([22.8, 75.0, 83.0, -65.5, -0.2, 80.6, 150.0], dtype=np.float64)
         cmds: list[np.ndarray] = []
 
         def fake_poll() -> HardwareSnapshot:
@@ -375,7 +389,7 @@ class RebotB601SafetyTest(unittest.TestCase):
             self.assertLessEqual(float(np.max(np.abs(curr[:6] - prev[:6]))), 1.5)
 
         first_stage2_idx = next(
-            i for i, cmd in enumerate(cmds) if abs(cmd[1] - 108.0) > 1e-6 or abs(cmd[2] - 83.0) > 1e-6
+            i for i, cmd in enumerate(cmds) if abs(cmd[1] - 75.0) > 1e-6 or abs(cmd[2] - 83.0) > 1e-6
         )
         for idx in (0, 3, 4, 5):
             self.assertLessEqual(abs(cmds[first_stage2_idx - 1][idx]), 0.1)

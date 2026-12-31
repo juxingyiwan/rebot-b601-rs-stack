@@ -27,7 +27,7 @@
   "gripper_accel_deg_s2": 720.0,
   "execution_horizon": 8,
   "recording_camera": {
-    "enabled": true,
+    "enabled": false,
     "device": "<RECORDING_CAMERA_DEVICE>",
     "width": 1280,
     "height": 720,

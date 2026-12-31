@@ -9,6 +9,7 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 pq = pytest.importorskip("pyarrow.parquet")
+pytest.importorskip("lerobot.cameras")
 import torch
 
 from tests.rebot.test_session import pair, proxies, check_traces  # noqa: F401
