@@ -39,8 +39,6 @@ Zero-demo RUA integrations deployed on the same B601-RS station under Direct `cl
 | **uni-robot-agent** | 3-process isolation on 1 RTX 3090 (B601 env server, standalone PyTorch Wall-OSS-0.5 Actor, Agent CLI); `+35/-10` upstream patch (`deferred_step_observation`) + `verified_mode0` shutdown | **10/10** (*n*=10) in 19.2 min avg, 4.93M tok/run (97.7% cache hit); optional local Wall-OSS-0.5 Actor hybrid mode (live session & safe shutdown verified) |
 | **XR-Harness** | Single-process decoupled RAP v3 gRPC adapter; 0 on-disk upstream edits (`4156958d`), lazy `MetaPathFinder` atomic snapshot patch (`xr_b601_platform_patch.py`), `--probe` default | **10/10** (*n*=10) in 13.5 min avg, 3.21M tok/run (96.2% cache hit) — **-35% tokens**, -41% model time, -30% wall time |
 
-<sub>Task: <i>"Unscrew the light bulb without letting it drop and place it inside the black rectangular box"</i> (<i>n</i>=10 per track, Direct <code>clean</code>, 0 robot demos). Both tracks share the same frontier VLM backbone and configuration; XR-Harness additionally invokes a local SAM3 segmentation service.</sub>
-
 <table width="100%">
   <tr>
     <td width="50%" align="center">
@@ -67,8 +65,6 @@ RL-Token + Chunk Actor-Critic post-training over dual-CAN human-in-the-loop (HIL
 | **Autonomous Gains** | Cube2Box (Exp G2): **3/10 → 7/10** (drift +14.2% → +0.85%); ScrewBulb (`r01`): **8/10 → 10/10** using chunk-anchor relative arm actions |
 | **Control-Loop Timing** | `defer_encoding` online replay (1.65 ms), lazy inference tokenization (55.6 → 1.54 ms, 36× faster), and `arm_startup_warmup` RTC generation isolation |
 | **Contact-Safe Motivation** | 1:1 CAD dual-view projections and telemetry indicate shallow grasp drift raises an uncompensated motor-current lateral torque proxy **3.0×** (1.15 → 3.45 Nm, peak 7.86 Nm) |
-
-<sub>Autonomous (0%-HIL) evaluation after iterative offline re-training (Cube2Box: <i>n</i>=10, <code>rtc=true</code>; ScrewBulb <code>r01</code>: <i>n</i>=10 after 10 HIL episodes, 30 Hz intra-chunk / ~11.4 Hz closed-loop, <code>rtc=false</code>). Contact-mechanics proxy reflects SFT rollout telemetry vs. the 50-demo reference cluster.</sub>
 
 <table width="100%">
   <tr>
@@ -213,15 +209,13 @@ Same station comparing task scope, data requirements, outcomes, wall-clock speed
 | Method | Task & Data | Success | Episode Time | Compute & Overhead |
 | --- | --- | :---: | :---: | --- |
 | **Wall-OSS-0.5**<br>VLA (SFT) | Unscrew to table (<i>n</i>=10)<br>50 demos (47k frames) | **80%**<br>(8/10) | **~40–47 s**<br>30 Hz loop | Train: 3× A800 × 17.1 h (~51.4 GPU·h)<br>Infer: 1× RTX 3090 (0 API tokens) |
-| **Evo-RLT**<br>HIL-RL | Unscrew to table (<i>n</i>=10)<br>Reuse 50 + 10 HIL eps | **100%**<br>(10/10, 0%-HIL*) | **~48 s**<br>~11.4 Hz closed-loop† | Post-train: 1× RTX 3090 (~4.4 h)<br>Infer: 1× RTX 3090 (0 API tokens) |
-| **uni-robot-agent**<br>RUA (Direct) | Drop-free into box (<i>n</i>=10)<br>0 demos (`clean`) | **100%**<br>(10/10) | **19.2 min**<br>929 s / 207 s‡ | Train: 0<br>Infer: **4.93M** tok/run (97.7% cache) |
-| **XR-Harness**<br>RUA (Direct + SAM3) | Drop-free into box (<i>n</i>=10)<br>0 demos (`clean`) | **100%**<br>(10/10) | **13.5 min**<br>546 s / 261 s‡ | Train: 0<br>Infer: **3.21M** tok/run (96.2% cache) |
+| **Evo-RLT**<br>HIL-RL | Unscrew to table (<i>n</i>=10)<br>Reuse 50 + 10 HIL eps | **100%**<br>(10/10, 0%-HIL) | **~48 s**<br>~11.4 Hz closed-loop | Post-train: 1× RTX 3090 (~4.4 h)<br>Infer: 1× RTX 3090 (0 API tokens) |
+| **uni-robot-agent**<br>RUA (Direct) | Drop-free into box (<i>n</i>=10)<br>0 demos (`clean`) | **100%**<br>(10/10) | **19.2 min**<br>929 s model / 207 s tool | Train: 0<br>Infer: **4.93M** tok/run (97.7% cache) |
+| **XR-Harness**<br>RUA (Direct + SAM3) | Drop-free into box (<i>n</i>=10)<br>0 demos (`clean`) | **100%**<br>(10/10) | **13.5 min**<br>546 s model / 261 s tool | Train: 0<br>Infer: **3.21M** tok/run (96.2% cache) |
 
 **Key trade-offs:**
 - **Local VLA vs. HIL-RL**: Wall-OSS-0.5 is fastest (~40–47 s) and glare-robust with zero API tokens, while Evo-RLT adds 10 HIL episodes to lift autonomous eval 8/10 → 10/10 (0%-HIL, *n*=10).
 - **Zero-demo RUA**: both tracks solve the harder composite bulb-to-box task with 0 robot demos; pairing the same VLM with local SAM3 in XR-Harness cuts tokens **-35%**, model time **-41%**, wall time **-30%**, and requests -20%.
-
-<sub>* Autonomous (0%-HIL) evaluation after iterative offline re-training on 10 HIL episodes. † 30 Hz intra-chunk cadence, ~11.4 Hz closed-loop (<code>rtc=false</code>). ‡ Model / tool time breakdown from paired timing/token profiling; both RUA tracks share the same frontier VLM backbone and configuration, and XR-Harness additionally invokes a local SAM3 segmentation service.</sub>
 
 <a id="infrastructure"></a>
 

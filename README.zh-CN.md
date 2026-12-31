@@ -39,8 +39,6 @@
 | **uni-robot-agent** | 单卡 RTX 3090 三进程隔离（B601 环境服务、零依赖纯 PyTorch Wall-OSS-0.5 Actor 服务、Agent CLI）；`+35/-10` 上游补丁（`deferred_step_observation`）+ `verified_mode0` 原子停机 | **10/10**（n=10），均耗 19.2 min，4.93M tok/次（缓存 97.7%）；支持可选本地 Wall-OSS-0.5 Actor 混合模式（已完成实机联调与安全停机验证） |
 | **XR-Harness** | 单进程解耦 RAP v3 gRPC 适配；上游 0 文件落盘修改（`4156958d`），`MetaPathFinder` 运行时补丁（`xr_b601_platform_patch.py`）对齐原子快照，默认 `--probe` 启动 | **10/10**（n=10），均耗 13.5 min，3.21M tok/次（缓存 96.2%）— **Token -35%**、思考耗时 -41%、总耗时 -30% |
 
-<sub>任务指令：“Unscrew the light bulb without letting it drop and place it inside the black rectangular box.”（各 n=10，Direct <code>clean</code> 模式，0 条示教）。两条路线共享同一前沿 VLM 基座与推理配置；XR-Harness 额外调用本地 SAM3 视觉分割服务。</sub>
-
 <table width="100%">
   <tr>
     <td width="50%" align="center">
@@ -67,8 +65,6 @@
 | **自主评测收益** | Cube2Box（Exp G2）：**3/10 → 7/10**（带外漂移 +14.2% → +0.85%）；ScrewBulb（`r01`）：经 chunk-anchor 相对臂动作后 **8/10 → 10/10** |
 | **控制与推理节拍** | `defer_encoding` 在线回放（1.65 ms）、推理无条件懒分词（55.6 → 1.54 ms，36× 加速）与 `arm_startup_warmup` RTC 代际隔离 |
 | **接触力学动机** | 1:1 CAD 双视角投影与遥测表明，浅抓上漂使侧向关节力矩代理量（基于电机电流估算，未作重力补偿）放大 **3.0×**（1.15 → 3.45 Nm，峰 7.86 Nm） |
-
-<sub>均为基于 HIL 纠偏数据离线迭代重训后的 0%-HIL 纯自主评测（Cube2Box：n=10，<code>rtc=true</code>；ScrewBulb <code>r01</code>：10 条 HIL 纠偏后 n=10，块内 30 Hz / 闭环 ~11.4 Hz，<code>rtc=false</code>）。接触力学代理量来自 SFT 评测遥测与 50 条示教簇对比。</sub>
 
 <table width="100%">
   <tr>
@@ -213,15 +209,13 @@
 | 方案 | 任务与数据 | 真机结果 | 单次耗时 | 算力与开销 |
 | --- | --- | :---: | :---: | --- |
 | **Wall-OSS-0.5**<br>VLA（SFT） | 拧下放桌面（n=10）<br>50 条遥操（47k 帧） | **80%**<br>（8/10） | **~40–47 s**<br>30 Hz 连续闭环 | 训练：3× A800 × 17.1 h（~51.4 GPU·h）<br>推理：单卡 RTX 3090（0 API） |
-| **Evo-RLT**<br>HIL-RL | 拧下放桌面（n=10）<br>复用 50 条 + 10 条 HIL | **100%**<br>（10/10，0%-HIL*） | **~48 s**<br>~11.4 Hz 闭环† | 增量训练：单卡 RTX 3090（~4.4 h）<br>推理：单卡 RTX 3090（0 API） |
-| **uni-robot-agent**<br>RUA（Direct） | 拧下防掉落入黑盒（n=10）<br>0 条示教（`clean`） | **100%**<br>（10/10） | **19.2 min**<br>929 s / 207 s‡ | 训练：0<br>推理：**4.93M** tok/次（缓存 97.7%） |
-| **XR-Harness**<br>RUA（Direct + SAM3） | 拧下防掉落入黑盒（n=10）<br>0 条示教（`clean`） | **100%**<br>（10/10） | **13.5 min**<br>546 s / 261 s‡ | 训练：0<br>推理：**3.21M** tok/次（缓存 96.2%） |
+| **Evo-RLT**<br>HIL-RL | 拧下放桌面（n=10）<br>复用 50 条 + 10 条 HIL | **100%**<br>（10/10，0%-HIL） | **~48 s**<br>~11.4 Hz 闭环 | 增量训练：单卡 RTX 3090（~4.4 h）<br>推理：单卡 RTX 3090（0 API） |
+| **uni-robot-agent**<br>RUA（Direct） | 拧下防掉落入黑盒（n=10）<br>0 条示教（`clean`） | **100%**<br>（10/10） | **19.2 min**<br>929 s 思考 / 207 s 工具 | 训练：0<br>推理：**4.93M** tok/次（缓存 97.7%） |
+| **XR-Harness**<br>RUA（Direct + SAM3） | 拧下防掉落入黑盒（n=10）<br>0 条示教（`clean`） | **100%**<br>（10/10） | **13.5 min**<br>546 s 思考 / 261 s 工具 | 训练：0<br>推理：**3.21M** tok/次（缓存 96.2%） |
 
 **核心权衡：**
 - **本地 VLA 与 HIL-RL**：Wall-OSS-0.5 执行最快（~40–47 s）、抗强光且零 API 开销；Evo-RLT 叠加 10 条 HIL 纠偏后自主评测升至 10/10（0%-HIL，n=10）。
 - **零示教 RUA**：两条路线均在 0 条示教下完成更难的防掉落入盒任务；XR-Harness 在同基座下引入本地 SAM3 后，Token **-35%**、思考耗时 **-41%**、总耗时 **-30%**、请求 -20%。
-
-<sub>* 基于 10 条 HIL 纠偏数据离线迭代重训后的 0%-HIL 纯自主评测。† 块内下发节拍 30 Hz，闭环 ~11.4 Hz（<code>rtc=false</code>）。‡ 思考／工具耗时与 Token 统计来自配对评测采样；两条 RUA 路线共享同一前沿 VLM 基座与推理配置，XR-Harness 额外调用本地 SAM3 视觉分割服务。</sub>
 
 <a id="infrastructure"></a>
 
