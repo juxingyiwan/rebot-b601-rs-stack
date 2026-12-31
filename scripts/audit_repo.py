@@ -67,6 +67,7 @@ REQUIRED_CATEGORY_READMES = (
 FULL_PACKAGES = (
     "vla+rl/B601_RS_over_Evo-RLT",
     "agentic_robot/B601_RS_over_RUA",
+    "agentic_robot/B601_RS_over_XR-Harness",
     "wam/B601_RS_over_Cosmos-Policy",
 )
 

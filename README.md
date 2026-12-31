@@ -17,7 +17,7 @@
 
 <p>
   <a href="README.zh-CN.md"><strong>中文</strong></a> ·
-  <a href="#uni-robot-agent">uni-robot-agent</a> ·
+  <a href="#agents">Agents</a> ·
   <a href="#evo-rlt">Evo-RLT</a> ·
   <a href="#wam">World Action Models</a> ·
   <a href="#vla">Wall-OSS-0.5</a> ·
@@ -29,18 +29,22 @@
 </div>
 
 <a id="uni-robot-agent"></a>
+<a id="agents"></a>
 
-## Hybrid Embodied Agent — uni-robot-agent
+## Hybrid Embodied Agents — uni-robot-agent & XR-Harness
 
-Three-process isolation on a single **RTX 3090**: decouples the B601 hardware server (`:18830`), a zero-dependency pure-PyTorch `Wall-OSS-0.5` Actor (`:18834`), and the VLM Agent CLI (`:8765`). A minimal upstream patch (**`+35 / -10`** lines across `6` files) adds `deferred_step_observation` for stutter-free `30 Hz` chunks over 3 sequential USB cameras, paired with pure-NumPy FK/DLS-IK/SLERP and **`verified_mode0`** shutdown (`32/32` B601 + `5/5` Actor + `41` Agent tests).
+Two zero-shot embodied agent stacks deployed on the same calibrated **Seeed ReBot B601-RS** (both **`100%`**, `3/3` on composite bulb-to-box runs):
 
-> *"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."* — Direct `clean` closed-loop run (`59.1 s` highlight from `19:26` zero-fault execution, `9` turns, `verified_mode0`).
+- **`uni-robot-agent`** — three-process isolation on a single **RTX 3090** (`:18830` B601 server, `:18834` zero-dependency pure-PyTorch `Wall-OSS-0.5` Actor, `:8765` VLM Agent CLI) with **`+35 / -10`** minimal upstream patch (`deferred_step_observation`) and **`verified_mode0`** shutdown (`32/32` B601 + `5/5` Actor + `41` Agent tests).
+- **`XR-Harness`** — single-process decoupled **RAP v3 gRPC** adapter (`:50056`) with zero on-disk upstream edits (`4156958d`), lazy `MetaPathFinder` atomic snapshot alignment (`xr_b601_platform_patch.py`), and safe-by-default `--probe` launcher (`13` offline tests; **`-35%` tokens, `-41%` model time, `-30%` wall time** vs `uni-robot-agent`).
 
-| Unscrew Bulb & Place Into Box (`59.1 s` highlight from `19:26` run) |
-| :---: |
-| ![uni-robot-agent unscrew bulb and place into box](assets/rua/rua_unscrew_bulb_to_box.gif) |
+> *"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."* — Direct `clean` zero-fault closed-loop runs.
 
-[Package](agentic_robot/B601_RS_over_RUA/README.md) · [Quickstart](agentic_robot/B601_RS_over_RUA/QUICKSTART.md) · [3-Process Architecture Report](docs/rua_hybrid_agent.md)
+| `uni-robot-agent` (`59.1 s` highlight from `19:26` run) | `XR-Harness` (`41.0 s` highlight from `11:29` run) |
+| :---: | :---: |
+| ![uni-robot-agent unscrew bulb and place into box](assets/rua/rua_unscrew_bulb_to_box.gif) | ![XR-Harness unscrew bulb and place into box](assets/xr_harness/xr_harness_unscrew_bulb_to_box.gif) |
+
+[uni-robot-agent Package](agentic_robot/B601_RS_over_RUA/README.md) · [RUA Deep Dive](docs/rua_hybrid_agent.md) · [XR-Harness Package](agentic_robot/B601_RS_over_XR-Harness/README.md) · [XR-Harness Deep Dive](docs/xr_harness_b601.md)
 
 <a id="evo-rlt"></a>
 
@@ -139,19 +143,6 @@ Same **Seeed ReBot B601-RS** platform comparing data efficiency, real-robot succ
 
 <sub>* Scope: VLA / RLT evaluate <em>"Unscrew the light bulb"</em> (unscrew &amp; place on table, <code>n=10</code>); both Agentic RUA tracks evaluate the extended composite task <em>"Unscrew the light bulb without letting it drop and place it inside the black rectangular box"</em> (<code>n=3</code> each, <code>6/6 = 100%</code>, combined mean <code>16.3 min</code>, <code>4.07M</code> tok/run, <code>97.1%</code> cache hit).</sub>
 
-<details>
-<summary>Agentic harness token &amp; latency breakdown (<code>uni-robot-agent</code> vs <code>XR-Harness</code>)</summary>
-
-| Track | Success | Wall Time (Model / Tool) | Reqs / Run | Total Tokens | Uncached / Cached (Hit Rate) | Output Tokens |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `XR-Harness` | `100%` (`3/3`) | `13.5 min` (`546 s` / `261 s`) | `57.7` | `3.21M` | `121.9K` / `3.08M` (`96.2%`) | `7,822` |
-| `uni-robot-agent` | `100%` (`3/3`) | `19.2 min` (`929 s` / `207 s`) | `72.0` | `4.93M` | `113.2K` / `4.81M` (`97.7%`) | `5,448` |
-| **Combined Mean** | **`100%` (`6/6`)** | **`16.3 min` (`738 s` / `234 s`)** | **`64.8`** | **`4.07M`** | **`117.5K` / `3.95M` (`97.1%`)** | **`6,635`** |
-
-<sub>Compute breakdown: <code>Wall-OSS-0.5</code> SFT ran <code>5,892</code> steps (<code>12</code> epochs) on <code>3× A800</code> (<code>2026-12-16 21:48 → 12-17 14:56</code>); <code>Evo-RLT</code> incremental post-training on <code>1× RTX 3090</code> comprises RL-Token <code>10k</code> (<code>4.17 h</code>), Transition Cache (<code>~8 min</code>), Offline Chunk AC <code>50k</code> (<code>~7.3 min</code>), and HIL Mixed AC <code>10k</code> (<code>~1.5 min</code>).</sub>
-
-</details>
-
 <a id="infrastructure"></a>
 
 ## Reproducible Perception & Safety Base
@@ -167,7 +158,8 @@ Same **Seeed ReBot B601-RS** platform comparing data efficiency, real-robot succ
 | Package | Paradigm | Key Verified Result | Delivery |
 | --- | --- | --- | --- |
 | [`vla+rl/B601_RS_over_Evo-RLT`](vla+rl/B601_RS_over_Evo-RLT/README.md) | Real-Robot Online RL | `Cube2Box` `3/10 → 7/10`; `ScrewBulb` `8/10 → 10/10` (`10` HIL eps) | Full (`patch + overlay`) |
-| [`agentic_robot/B601_RS_over_RUA`](agentic_robot/B601_RS_over_RUA/README.md) | Hybrid Embodied Agent | Direct `clean` 2 full runs (`verified_mode0`); `32/32` + `5/5` tests | Full (`patch + overlay`) |
+| [`agentic_robot/B601_RS_over_RUA`](agentic_robot/B601_RS_over_RUA/README.md) | Hybrid Embodied Agent | Direct `clean` `3/3` (`verified_mode0`); `32/32` + `5/5` tests | Full (`patch + overlay`) |
+| [`agentic_robot/B601_RS_over_XR-Harness`](agentic_robot/B601_RS_over_XR-Harness/README.md) | Decoupled RAP v3 Agent | Direct `clean` `3/3` (`-35%` tok / `-41%` model time); `13` tests | Full (`overlay + runtime patch`) |
 | [`wam/B601_RS_over_Cosmos-Policy`](wam/B601_RS_over_Cosmos-Policy/README.md) | World Action Model (Pure B601) | 3 tasks (`200` demos / `85,973` frames); `278` offline tests | Full (`patch + overlay`) |
 | [`wam/B601_RS_over_FastWAM`](wam/B601_RS_over_FastWAM/README.md) | World Action Model | 3 real-robot RTC demos; `432` CPU regression tests | [Standalone Repo](https://github.com/juxingyiwan/fastwam) |
 | [`vla/B601_RS_over_Wall-OSS-0.5`](vla/B601_RS_over_Wall-OSS-0.5/README.md) | VLA Fine-Tuning & RTC | Bulb unscrewing (standard & glare); LIBERO `98.2%` | [Standalone Repo](https://github.com/juxingyiwan/wall-x) |
@@ -198,4 +190,4 @@ python scripts/audit_repo.py
 }
 ```
 
-Built on [`MINT-SJTU/Evo-RLT`](https://github.com/MINT-SJTU/Evo-RLT), [`Open-RUA/uni-robot-agent`](https://github.com/Open-RUA/uni-robot-agent), [`NVlabs/cosmos-policy`](https://github.com/NVlabs/cosmos-policy), [`X-Square-Robot/wall-x`](https://github.com/X-Square-Robot/wall-x), [`yuantianyuan01/FastWAM`](https://github.com/yuantianyuan01/FastWAM), [`Seeed-Projects/reBot-DevArm`](https://github.com/Seeed-Projects/reBot-DevArm), and [`huggingface/lerobot`](https://github.com/huggingface/lerobot). Original code, tools, and docs are licensed under **`Apache-2.0`** ([LICENSE](LICENSE)); upstream patches follow each upstream license (`Apache-2.0` / `MIT`); third-party weights and datasets are not redistributed. See [NOTICE.md](NOTICE.md).
+Built on [`MINT-SJTU/Evo-RLT`](https://github.com/MINT-SJTU/Evo-RLT), [`Open-RUA/uni-robot-agent`](https://github.com/Open-RUA/uni-robot-agent), [`X-Square-Robot/xr-harness`](https://github.com/X-Square-Robot/xr-harness), [`NVlabs/cosmos-policy`](https://github.com/NVlabs/cosmos-policy), [`X-Square-Robot/wall-x`](https://github.com/X-Square-Robot/wall-x), [`yuantianyuan01/FastWAM`](https://github.com/yuantianyuan01/FastWAM), [`Seeed-Projects/reBot-DevArm`](https://github.com/Seeed-Projects/reBot-DevArm), and [`huggingface/lerobot`](https://github.com/huggingface/lerobot). Original code, tools, and docs are licensed under **`Apache-2.0`** ([LICENSE](LICENSE)); upstream patches follow each upstream license (`Apache-2.0` / `MIT`); third-party weights and datasets are not redistributed. See [NOTICE.md](NOTICE.md).

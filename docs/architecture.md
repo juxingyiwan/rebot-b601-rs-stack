@@ -31,6 +31,7 @@ flowchart TB
     subgraph FRONTIER["Frontier Real-Robot Paradigms"]
         RLT["Evo-RLT Online HIL RL<br/>RL-Token -> Transition Cache -> Chunk AC<br/>Cube2Box 3/10 -> 7/10 · ScrewBulb 8/10 (SFT) -> 10/10 (r01, 10 eps)"]
         RUA["uni-robot-agent Hybrid Agent (3-Process)<br/>VLM Planner + Standalone Wall-OSS-0.5 Actor<br/>deferred_step_observation · DLS IK / SLERP"]
+        XRH["XR-Harness RAP v3 Adapter (1-Process)<br/>Decoupled gRPC :50056 · snapshot_read<br/>0 upstream edits · atomic patch"]
     end
 
     HW --> DATA
@@ -45,6 +46,7 @@ flowchart TB
     CP --> SAFE
     FW --> SAFE
     WX --> SAFE
+    XRH --> SAFE
 ```
 
 ## Shared 7-DoF Robot Contract
@@ -69,6 +71,7 @@ flowchart TB
 | **Evo-RLT (`Cube2Box`)** | `pi0.5` + RL-Token Encoder + Chunk AC | 7-D normalized joint chunk (`chunk_length=10`) | RTC enabled + `defer_encoding` | Official `beta=0.3`, `50:50` offline/online mix, clean warm-start |
 | **Evo-RLT (`ScrewBulb`)** | `Wall-OSS-0.5` + Chunk AC | 6-D chunk-anchor relative arm + abs gripper | `chunk_size=32`, lazy tokenizer | Zero-disk-mutation in-memory `q01/q99` stats + RTC anchor reprojection |
 | **`uni-robot-agent`** | VLM Planner + standalone `Wall-OSS-0.5` Actor | Direct IK/SLERP primitives + `rebot_b601_joint` chunks | `16` steps/chunk (max `32`), `30 Hz` | `deferred_step_observation` (capture once per chunk boundary) |
+| **`XR-Harness`** | VLM Planner + SAM3 + decoupled RAP v3 gRPC | `move_eef` / `move_joints` / `gripper` (`xyz_xyzw`) | Single-process `:50056`, `30 Hz` | `snapshot_read=True` + lazy `MetaPathFinder` atomic patch |
 
 ## Cross-Paradigm Trade-Offs (Light-Bulb Unscrewing)
 

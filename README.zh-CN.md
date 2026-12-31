@@ -17,7 +17,7 @@
 
 <p>
   <a href="README.md"><strong>English</strong></a> ·
-  <a href="#uni-robot-agent">uni-robot-agent</a> ·
+  <a href="#agents">具身智能体</a> ·
   <a href="#evo-rlt">Evo-RLT</a> ·
   <a href="#wam">世界动作模型</a> ·
   <a href="#vla">Wall-OSS-0.5</a> ·
@@ -29,18 +29,22 @@
 </div>
 
 <a id="uni-robot-agent"></a>
+<a id="agents"></a>
 
-## 混合具身智能体 — uni-robot-agent
+## 混合具身智能体 — uni-robot-agent 与 XR-Harness
 
-单张 **RTX 3090** 三进程隔离：解耦 B601 硬件服务（`:18830`）、零依赖纯 PyTorch `Wall-OSS-0.5` Actor（`:18834`）与 VLM Agent CLI（`:8765`）。上游仅做极简补丁（`6` 个文件、**`+35 / -10`** 行）引入 `deferred_step_observation`，消除 3 路串行相机在 `30 Hz` 动作块中的重开顿挫，配套纯 NumPy FK/DLS-IK/SLERP 与 **`verified_mode0`** 原子停机（`32/32` B601 + `5/5` Actor + `41` Agent 单测通过）。
+在同一台已标定的 **Seeed ReBot B601-RS** 上并行验证两条零样本具身智能体路线（复合拧灯泡入盒任务均达 **`100%`**，`3/3`）：
 
-> 指令：*"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."* — Direct `clean` 闭环实机演示（`59.1 s` 剪辑版，源自 `19:26`、`9` 轮零故障完整运行，收尾 `verified_mode0`）。
+- **`uni-robot-agent`** — 单张 **RTX 3090** 三进程隔离（`:18830` B601 服务、`:18834` 零依赖纯 PyTorch `Wall-OSS-0.5` Actor、`:8765` Agent CLI），极简上游补丁 **`+35 / -10`** 行引入 `deferred_step_observation`，配套 **`verified_mode0`** 原子停机（`32/32` B601 + `5/5` Actor + `41` Agent 单测）。
+- **`XR-Harness`** — 单进程解耦 **RAP v3 gRPC** 适配（`:50056`），上游 **`0`** 文件落盘修改（`4156958d`），通过 `MetaPathFinder` 运行时补丁（`xr_b601_platform_patch.py`）对齐原子多相机快照并默认 `--probe` 只读启动（`13` 项离线单测；较前者 **`-35%` Token、`-41%` 思考耗时、`-30%` 总耗时**）。
 
-| 拧灯泡防掉落入盒（`59.1 s` 剪辑版，源自 `19:26` 运行） |
-| :---: |
-| ![uni-robot-agent 拧灯泡防掉落入盒](assets/rua/rua_unscrew_bulb_to_box.gif) |
+> 指令：*"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."* — Direct `clean` 零故障闭环实机演示。
 
-[复现包](agentic_robot/B601_RS_over_RUA/README.md) · [快速上手](agentic_robot/B601_RS_over_RUA/QUICKSTART.md) · [三进程架构报告](docs/rua_hybrid_agent.md)
+| `uni-robot-agent`（`59.1 s` 剪辑版，源自 `19:26` 运行） | `XR-Harness`（`41.0 s` 剪辑版，源自 `11:29` 运行） |
+| :---: | :---: |
+| ![uni-robot-agent 拧灯泡防掉落入盒](assets/rua/rua_unscrew_bulb_to_box.gif) | ![XR-Harness 拧灯泡防掉落入盒](assets/xr_harness/xr_harness_unscrew_bulb_to_box.gif) |
+
+[uni-robot-agent 复现包](agentic_robot/B601_RS_over_RUA/README.md) · [RUA 架构报告](docs/rua_hybrid_agent.md) · [XR-Harness 复现包](agentic_robot/B601_RS_over_XR-Harness/README.md) · [XR-Harness 架构报告](docs/xr_harness_b601.md)
 
 <a id="evo-rlt"></a>
 
@@ -139,19 +143,6 @@
 
 <sub>* 口径说明：VLA / RLT 评测任务为「拧下灯泡并放桌面」（<code>n=10</code>）；两条 RUA 路线均为更长链路的「拧下防掉落并放入黑盒」（各 <code>n=3</code>，合计 <code>6/6 = 100%</code>，均值 <code>16.3 min</code>、<code>4.07M</code> tok/次、缓存命中 <code>97.1%</code>）。</sub>
 
-<details>
-<summary>Agentic Harness Token 与时延明细（<code>uni-robot-agent</code> vs <code>XR-Harness</code>）</summary>
-
-| 方案 | 有效成功率 | 单轮均耗（模型 / 工具） | 单轮均请求 | 均值总 Token | 均值未缓存 / 缓存命中（命中率） | 均值输出 |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `XR-Harness` | `100%`（`3/3`） | `13.5 min`（`546 s` / `261 s`） | `57.7` | `3.21M` | `121.9K` / `3.08M`（`96.2%`） | `7,822` |
-| `uni-robot-agent` | `100%`（`3/3`） | `19.2 min`（`929 s` / `207 s`） | `72.0` | `4.93M` | `113.2K` / `4.81M`（`97.7%`） | `5,448` |
-| **总体均值** | **`100%`（`6/6`）** | **`16.3 min`（`738 s` / `234 s`）** | **`64.8`** | **`4.07M`** | **`117.5K` / `3.95M`（`97.1%`）** | **`6,635`** |
-
-<sub>算力口径：<code>Wall-OSS-0.5</code> SFT 为 <code>3× A800</code>、<code>5,892</code> 步（<code>12</code> epochs，<code>2026-12-16 21:48 → 12-17 14:56</code>）；<code>Evo-RLT</code> 单卡 <code>RTX 3090</code> 增量后训练含 RL-Token <code>10k</code>（<code>4.17 h</code>）、Transition Cache（<code>~8 min</code>）、Offline Chunk AC <code>50k</code>（<code>~7.3 min</code>）与 HIL Mixed AC <code>10k</code>（<code>~1.5 min</code>）。</sub>
-
-</details>
-
 <a id="infrastructure"></a>
 
 ## 可复现感知与硬件安全基座
@@ -167,7 +158,8 @@
 | 子包 | 范式 | 核心已验证结果 | 交付形态 |
 | --- | --- | --- | --- |
 | [`vla+rl/B601_RS_over_Evo-RLT`](vla+rl/B601_RS_over_Evo-RLT/README.md) | 真机在线 RL | `Cube2Box` `3/10 → 7/10`；`ScrewBulb` `8/10 → 10/10`（`10` 条 HIL） | 完整包（`patch + overlay`） |
-| [`agentic_robot/B601_RS_over_RUA`](agentic_robot/B601_RS_over_RUA/README.md) | 混合具身智能体 | Direct `clean` 2 次零故障闭环（`verified_mode0`）；`32/32` + `5/5` 单测 | 完整包（`patch + overlay`） |
+| [`agentic_robot/B601_RS_over_RUA`](agentic_robot/B601_RS_over_RUA/README.md) | 混合具身智能体 | Direct `clean` `3/3`（`verified_mode0`）；`32/32` + `5/5` 单测 | 完整包（`patch + overlay`） |
+| [`agentic_robot/B601_RS_over_XR-Harness`](agentic_robot/B601_RS_over_XR-Harness/README.md) | 解耦 RAP v3 智能体 | Direct `clean` `3/3`（`-35%` tok / `-41%` 思考耗时）；`13` 项单测 | 完整包（`overlay + runtime patch`） |
 | [`wam/B601_RS_over_Cosmos-Policy`](wam/B601_RS_over_Cosmos-Policy/README.md) | 世界动作模型（纯 B601） | 3 任务（`200` 集 / `85,973` 帧）；`278` 项离线单测 | 完整包（`patch + overlay`） |
 | [`wam/B601_RS_over_FastWAM`](wam/B601_RS_over_FastWAM/README.md) | 世界动作模型 | 3 项真机 RTC 演示；`432` 项 CPU 回归测试 | [独立主仓](https://github.com/juxingyiwan/fastwam) |
 | [`vla/B601_RS_over_Wall-OSS-0.5`](vla/B601_RS_over_Wall-OSS-0.5/README.md) | VLA 微调与 RTC | 标准与强光拧灯泡；LIBERO `98.2%` | [独立主仓](https://github.com/juxingyiwan/wall-x) |
@@ -198,4 +190,4 @@ python scripts/audit_repo.py
 }
 ```
 
-基于 [`MINT-SJTU/Evo-RLT`](https://github.com/MINT-SJTU/Evo-RLT)、[`Open-RUA/uni-robot-agent`](https://github.com/Open-RUA/uni-robot-agent)、[`NVlabs/cosmos-policy`](https://github.com/NVlabs/cosmos-policy)、[`X-Square-Robot/wall-x`](https://github.com/X-Square-Robot/wall-x)、[`yuantianyuan01/FastWAM`](https://github.com/yuantianyuan01/FastWAM)、[`Seeed-Projects/reBot-DevArm`](https://github.com/Seeed-Projects/reBot-DevArm) 与 [`huggingface/lerobot`](https://github.com/huggingface/lerobot) 构建。原创代码、工具与文档采用 **`Apache-2.0`**（[LICENSE](LICENSE)）；上游补丁遵循各上游原协议（`Apache-2.0` / `MIT`）；第三方权重与数据集不在本仓分发，详见 [NOTICE.md](NOTICE.md)。
+基于 [`MINT-SJTU/Evo-RLT`](https://github.com/MINT-SJTU/Evo-RLT)、[`Open-RUA/uni-robot-agent`](https://github.com/Open-RUA/uni-robot-agent)、[`X-Square-Robot/xr-harness`](https://github.com/X-Square-Robot/xr-harness)、[`NVlabs/cosmos-policy`](https://github.com/NVlabs/cosmos-policy)、[`X-Square-Robot/wall-x`](https://github.com/X-Square-Robot/wall-x)、[`yuantianyuan01/FastWAM`](https://github.com/yuantianyuan01/FastWAM)、[`Seeed-Projects/reBot-DevArm`](https://github.com/Seeed-Projects/reBot-DevArm) 与 [`huggingface/lerobot`](https://github.com/huggingface/lerobot) 构建。原创代码、工具与文档采用 **`Apache-2.0`**（[LICENSE](LICENSE)）；上游补丁遵循各上游原协议（`Apache-2.0` / `MIT`）；第三方权重与数据集不在本仓分发，详见 [NOTICE.md](NOTICE.md)。
