@@ -21,6 +21,7 @@
   <a href="#evo-rlt">Evo-RLT</a> ·
   <a href="#wam">World Action Models</a> ·
   <a href="#vla">Wall-OSS-0.5</a> ·
+  <a href="#benchmark">Benchmark</a> ·
   <a href="#packages">Packages</a> ·
   <a href="docs/architecture.md">Architecture</a>
 </p>
@@ -122,6 +123,34 @@ Flow RTC real-time chunking and 7-DoF B601-RS deployment for long-horizon light-
 </details>
 
 [Wall-OSS-0.5 Entry](vla/B601_RS_over_Wall-OSS-0.5/README.md) · [Wall-X Repo](https://github.com/juxingyiwan/wall-x)
+
+<a id="benchmark"></a>
+
+## Cross-Paradigm Benchmark — Light-Bulb Unscrewing
+
+Same **Seeed ReBot B601-RS** platform comparing data efficiency, real-robot success, wall-clock speed, and training compute / inference token overhead across four tracks (no API pricing):
+
+| Paradigm / Method | Data | Success | Episode Time | Training Compute / Inference Overhead | Engineering Trade-off |
+| --- | :---: | :---: | :---: | --- | --- |
+| **VLA (SFT)**<br>`Wall-OSS-0.5` | `50` demos<br>(`47k` frames) | **`80%`**<br>(`8/10`) | **`~40–47 s`**<br>(`30 Hz` loop) | Train: `3× A800 × 17.1 h` (`~51.4 GPU·h`)<br>Infer: `1× RTX 3090` (`0` API tokens) | Fastest & glare-robust; SFT still shows shallow-grasp drift & parasitic torque risk |
+| **VLA + Online RL**<br>`Evo-RLT` | Reuse `50`<br>+ **`10` HIL** | **`100%`**<br>(`10/10`) | **`~48 s`**<br>(`30 Hz` loop) | Post-train: `1× RTX 3090 ~4.4 h`<br>Infer: `1× RTX 3090` (`0` API tokens) | Best high-rate deployment: `10` HIL eps eliminate tail failures with zero token cost |
+| **Agentic (RUA)**<br>`uni-robot-agent` | **`0` demos**<br>(Zero-shot) | **`100%`**<br>(`3/3`*) | **`19.2 min`**<br>(`929 s` / `207 s`) | Train: `0`<br>Infer: **`4.93M` tok/run** (cache **`97.7%`**) | Zero-shot composite unscrew + drop-free box place; VLM reasoning takes `81%` of time |
+| **Agentic (RUA)**<br>`XR-Harness` | **`0` demos**<br>(Zero-shot) | **`100%`**<br>(`3/3`*) | **`13.5 min`**<br>(`546 s` / `261 s`) | Train: `0`<br>Infer: **`3.21M` tok/run** (cache **`96.2%`**) | At identical `100%`: **`-35%` tokens, `-41%` model time, `-30%` wall time, `-20%` reqs** |
+
+<sub>* Scope: VLA / RLT evaluate <em>"Unscrew the light bulb"</em> (unscrew &amp; place on table, <code>n=10</code>); both Agentic RUA tracks evaluate the extended composite task <em>"Unscrew the light bulb without letting it drop and place it inside the black rectangular box"</em> (<code>n=3</code> each, <code>6/6 = 100%</code>, combined mean <code>16.3 min</code>, <code>4.07M</code> tok/run, <code>97.1%</code> cache hit).</sub>
+
+<details>
+<summary>Agentic harness token &amp; latency breakdown (<code>uni-robot-agent</code> vs <code>XR-Harness</code>)</summary>
+
+| Track | Success | Wall Time (Model / Tool) | Reqs / Run | Total Tokens | Uncached / Cached (Hit Rate) | Output Tokens |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `XR-Harness` | `100%` (`3/3`) | `13.5 min` (`546 s` / `261 s`) | `57.7` | `3.21M` | `121.9K` / `3.08M` (`96.2%`) | `7,822` |
+| `uni-robot-agent` | `100%` (`3/3`) | `19.2 min` (`929 s` / `207 s`) | `72.0` | `4.93M` | `113.2K` / `4.81M` (`97.7%`) | `5,448` |
+| **Combined Mean** | **`100%` (`6/6`)** | **`16.3 min` (`738 s` / `234 s`)** | **`64.8`** | **`4.07M`** | **`117.5K` / `3.95M` (`97.1%`)** | **`6,635`** |
+
+<sub>Compute breakdown: <code>Wall-OSS-0.5</code> SFT ran <code>5,892</code> steps (<code>12</code> epochs) on <code>3× A800</code> (<code>2026-12-16 21:48 → 12-17 14:56</code>); <code>Evo-RLT</code> incremental post-training on <code>1× RTX 3090</code> comprises RL-Token <code>10k</code> (<code>4.17 h</code>), Transition Cache (<code>~8 min</code>), Offline Chunk AC <code>50k</code> (<code>~7.3 min</code>), and HIL Mixed AC <code>10k</code> (<code>~1.5 min</code>).</sub>
+
+</details>
 
 <a id="infrastructure"></a>
 

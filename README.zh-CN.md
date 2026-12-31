@@ -21,6 +21,7 @@
   <a href="#evo-rlt">Evo-RLT</a> ·
   <a href="#wam">世界动作模型</a> ·
   <a href="#vla">Wall-OSS-0.5</a> ·
+  <a href="#benchmark">跨范式对比</a> ·
   <a href="#packages">子包总览</a> ·
   <a href="docs/architecture.md">系统架构</a>
 </p>
@@ -122,6 +123,34 @@
 </details>
 
 [Wall-OSS-0.5 入口](vla/B601_RS_over_Wall-OSS-0.5/README.md) · [Wall-X 独立仓](https://github.com/juxingyiwan/wall-x)
+
+<a id="benchmark"></a>
+
+## 跨范式对比 — 拧灯泡真机基准
+
+在同一台 **Seeed ReBot B601-RS** 平台上横向对比四条技术路线的数据门槛、真机成功率、单次耗时与算力 / Token 开销（不依赖 API 标价）：
+
+| 范式 / 方案 | 数据门槛 | 真机成功率 | 单次耗时（思考 / 执行） | 训练算力 / 推理开销 | 核心权衡与定位 |
+| --- | :---: | :---: | :---: | --- | --- |
+| **VLA (SFT)**<br>`Wall-OSS-0.5` | `50` 条遥操<br>(`47k` 帧) | **`80%`**<br>(`8/10`) | **`~40–47 s`**<br>(`30 Hz` 连续闭环) | 训练：`3× A800 × 17.1 h` (`~51.4 GPU·h`)<br>推理：本地单卡 `3090`（`0` API） | 执行最快、抗强光扰动；纯 SFT 存在浅抓上漂与螺口侧向弯矩风险 |
+| **VLA + 在线 RL**<br>`Evo-RLT` | 复用 `50` 条<br>+ **`10` 条 HIL** | **`100%`**<br>(`10/10`) | **`~48 s`**<br>(`30 Hz` 连续闭环) | 增量训练：单卡 `3090 ~4.4 h`<br>推理：本地单卡 `3090`（`0` API） | **高频落地最优**：仅 `10` 条人机修正消除长尾失败，本地闭环零 Token 开销 |
+| **Agentic (RUA)**<br>`uni-robot-agent` | **`0` 条示教**<br>(Zero-shot) | **`100%`**<br>(`3/3`*) | **`19.2 min`**<br>(`929 s` / `207 s`) | 训练：`0`<br>推理：**`4.93M` tok/次**（缓存 **`97.7%`**） | 零示教完成「拧下+防掉落入盒」长链路；瓶颈在 VLM 思考（占 `81%`） |
+| **Agentic (RUA)**<br>`XR-Harness` | **`0` 条示教**<br>(Zero-shot) | **`100%`**<br>(`3/3`*) | **`13.5 min`**<br>(`546 s` / `261 s`) | 训练：`0`<br>推理：**`3.21M` tok/次**（缓存 **`96.2%`**） | 同等 `100%` 下较前者**总 Token `-35%`、思考 `-41%`、总耗时 `-30%`、请求 `-20%`** |
+
+<sub>* 口径说明：VLA / RLT 评测任务为「拧下灯泡并放桌面」（<code>n=10</code>）；两条 RUA 路线均为更长链路的「拧下防掉落并放入黑盒」（各 <code>n=3</code>，合计 <code>6/6 = 100%</code>，均值 <code>16.3 min</code>、<code>4.07M</code> tok/次、缓存命中 <code>97.1%</code>）。</sub>
+
+<details>
+<summary>Agentic Harness Token 与时延明细（<code>uni-robot-agent</code> vs <code>XR-Harness</code>）</summary>
+
+| 方案 | 有效成功率 | 单轮均耗（模型 / 工具） | 单轮均请求 | 均值总 Token | 均值未缓存 / 缓存命中（命中率） | 均值输出 |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `XR-Harness` | `100%`（`3/3`） | `13.5 min`（`546 s` / `261 s`） | `57.7` | `3.21M` | `121.9K` / `3.08M`（`96.2%`） | `7,822` |
+| `uni-robot-agent` | `100%`（`3/3`） | `19.2 min`（`929 s` / `207 s`） | `72.0` | `4.93M` | `113.2K` / `4.81M`（`97.7%`） | `5,448` |
+| **总体均值** | **`100%`（`6/6`）** | **`16.3 min`（`738 s` / `234 s`）** | **`64.8`** | **`4.07M`** | **`117.5K` / `3.95M`（`97.1%`）** | **`6,635`** |
+
+<sub>算力口径：<code>Wall-OSS-0.5</code> SFT 为 <code>3× A800</code>、<code>5,892</code> 步（<code>12</code> epochs，<code>2026-12-16 21:48 → 12-17 14:56</code>）；<code>Evo-RLT</code> 单卡 <code>RTX 3090</code> 增量后训练含 RL-Token <code>10k</code>（<code>4.17 h</code>）、Transition Cache（<code>~8 min</code>）、Offline Chunk AC <code>50k</code>（<code>~7.3 min</code>）与 HIL Mixed AC <code>10k</code>（<code>~1.5 min</code>）。</sub>
+
+</details>
 
 <a id="infrastructure"></a>
 

@@ -70,6 +70,21 @@ flowchart TB
 | **Evo-RLT (`ScrewBulb`)** | `Wall-OSS-0.5` + Chunk AC | 6-D chunk-anchor relative arm + abs gripper | `chunk_size=32`, lazy tokenizer | Zero-disk-mutation in-memory `q01/q99` stats + RTC anchor reprojection |
 | **`uni-robot-agent`** | VLM Planner + standalone `Wall-OSS-0.5` Actor | Direct IK/SLERP primitives + `rebot_b601_joint` chunks | `16` steps/chunk (max `32`), `30 Hz` | `deferred_step_observation` (capture once per chunk boundary) |
 
+## Cross-Paradigm Trade-Offs (Light-Bulb Unscrewing)
+
+Measured on the same physical **Seeed ReBot B601-RS** platform without API pricing assumptions:
+
+| Paradigm / Method | Data | Success | Episode Time | Training Compute / Inference Overhead | Engineering Trade-off |
+| --- | :---: | :---: | :---: | --- | --- |
+| **VLA (SFT)** — `Wall-OSS-0.5` | `50` demos (`47k` frames) | **`80%`** (`8/10`) | **`~40–47 s`** (`30 Hz`) | Train: `3× A800 × 17.1 h` (`~51.4 GPU·h`) · Infer: `1× RTX 3090` (`0` API) | Fastest & glare-robust; shallow-grasp drift & parasitic torque risk |
+| **VLA + Online RL** — `Evo-RLT` | Reuse `50` + **`10` HIL** | **`100%`** (`10/10`) | **`~48 s`** (`30 Hz`) | Post-train: `1× RTX 3090 ~4.4 h` · Infer: `1× RTX 3090` (`0` API) | `10` HIL eps eliminate tail failures with zero token cost |
+| **Agentic (RUA)** — `uni-robot-agent` | **`0` demos** (Zero-shot) | **`100%`** (`3/3`*) | **`19.2 min`** (`929 s` / `207 s`) | Train: `0` · Infer: **`4.93M` tok/run** (cache **`97.7%`**) | Zero-shot composite unscrew + box place; reasoning dominates latency |
+| **Agentic (RUA)** — `XR-Harness` | **`0` demos** (Zero-shot) | **`100%`** (`3/3`*) | **`13.5 min`** (`546 s` / `261 s`) | Train: `0` · Infer: **`3.21M` tok/run** (cache **`96.2%`**) | **`-35%` tokens, `-41%` model time, `-30%` wall time, `-20%` reqs** vs `uni-robot-agent` |
+
+<sub>* VLA / RLT evaluate <em>"Unscrew the light bulb"</em> (unscrew &amp; place on table, <code>n=10</code>); both Agentic RUA tracks evaluate the extended composite task <em>"Unscrew the light bulb without letting it drop and place it inside the black rectangular box"</em> (<code>n=3</code> each, <code>6/6 = 100%</code>, combined mean <code>16.3 min</code>, <code>4.07M</code> tok/run, <code>97.1%</code> cache hit).</sub>
+
+This complementary speed/cost-vs-generalization frontier directly motivates the **Hybrid architecture**: pairing a zero-shot VLM planner for long-horizon sequencing and recovery with local `30 Hz` VLA/RLT execution skills for fast, zero-token contact-rich control.
+
 ## Process & Safety Isolation Principles
 
 1. **Hardware Ownership**: Only one process holds `can0` and USB cameras at a time, guarded by shared file locks and explicit `--probe` (read-only, no torque enable) vs `--allow-motion --operator-authorized` flags.
