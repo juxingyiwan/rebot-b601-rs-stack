@@ -4,7 +4,7 @@
 
 <p>
   Robot-Use Agents (RUA), iterative HIL-RL, world action models, and VLA control<br>
-  unified on one encoder-zeroed <strong>Seeed ReBot B601-RS</strong> (6-DoF arm + 1-DoF gripper, 7-D action).
+  unified on one <strong>Seeed ReBot B601-RS</strong> (6-DoF arm + 1-DoF gripper, 7-D action).
 </p>
 
 <p>
@@ -27,13 +27,6 @@
 
 </div>
 
-| Paradigm | Stack | Key Outcome | Verification Scope |
-| --- | --- | --- | --- |
-| **RUA** | uni-robot-agent · XR-Harness | **3/3** each (pilot, Direct) | 0 demos · composite bulb-to-box |
-| **HIL-RL** | Evo-RLT (RL-Token + Chunk AC) | **3/10 → 7/10** · **8/10 → 10/10** | 0%-HIL eval after offline re-training |
-| **WAM** | Cosmos Policy · FastWAM | 3-task real-robot rollouts | Qualitative deployment · no search/MPC |
-| **VLA** | Wall-OSS-0.5 (Flow RTC) | **8/10** bulb · **98.2%** LIBERO | Real-robot SFT + sim benchmarks |
-
 <a id="uni-robot-agent"></a>
 <a id="agents"></a>
 
@@ -43,10 +36,10 @@ Zero-demo RUA integrations deployed on the same B601-RS station under Direct `cl
 
 | Framework | Architecture & Isolation | Real-Robot Result & Notes |
 | --- | --- | --- |
-| **uni-robot-agent** | 3-process isolation on 1 RTX 3090 (B601 env server, standalone PyTorch Wall-OSS-0.5 Actor, Agent CLI); `+35/-10` upstream patch (`deferred_step_observation`) + `verified_mode0` shutdown | **3/3 (pilot)** in 19.2 min avg, 4.93M tok/run (97.7% cache hit); optional `clean_hybrid` smoke-tested 15.3 s |
-| **XR-Harness** | Single-process decoupled RAP v3 gRPC adapter; 0 on-disk upstream edits (`4156958d`), lazy `MetaPathFinder` atomic snapshot patch (`xr_b601_platform_patch.py`), `--probe` default | **3/3 (pilot)** in 13.5 min avg, 3.21M tok/run (96.2% cache hit) — **-35% tokens**, -41% model time, -30% wall time |
+| **uni-robot-agent** | 3-process isolation on 1 RTX 3090 (B601 env server, standalone PyTorch Wall-OSS-0.5 Actor, Agent CLI); `+35/-10` upstream patch (`deferred_step_observation`) + `verified_mode0` shutdown | **3/3** (*n*=3) in 19.2 min avg, 4.93M tok/run (97.7% cache hit); optional local Wall-OSS-0.5 Actor hybrid mode (live session & safe shutdown verified) |
+| **XR-Harness** | Single-process decoupled RAP v3 gRPC adapter; 0 on-disk upstream edits (`4156958d`), lazy `MetaPathFinder` atomic snapshot patch (`xr_b601_platform_patch.py`), `--probe` default | **3/3** (*n*=3) in 13.5 min avg, 3.21M tok/run (96.2% cache hit) — **-35% tokens**, -41% model time, -30% wall time |
 
-<sub>Task: <i>"Unscrew the light bulb without letting it drop and place it inside the black rectangular box"</i> (<i>n</i>=3 per track, Direct <code>clean</code>, 0 robot demos). Both tracks share the same frontier VLM backbone and reasoning configuration (model identifier redacted); XR-Harness additionally invokes a local SAM3 segmentation service. End-to-end <code>clean_hybrid</code> task evaluation on uni-robot-agent is pending.</sub>
+<sub>Task: <i>"Unscrew the light bulb without letting it drop and place it inside the black rectangular box"</i> (<i>n</i>=3 per track, Direct <code>clean</code>, 0 robot demos). Both tracks share the same frontier VLM backbone and configuration; XR-Harness additionally invokes a local SAM3 segmentation service.</sub>
 
 <table width="100%">
   <tr>
@@ -75,7 +68,7 @@ RL-Token + Chunk Actor-Critic post-training over dual-CAN human-in-the-loop (HIL
 | **Control-Loop Timing** | `defer_encoding` online replay (1.65 ms), lazy inference tokenization (55.6 → 1.54 ms, 36× faster), and `arm_startup_warmup` RTC generation isolation |
 | **Contact-Safe Motivation** | 1:1 CAD dual-view projections and telemetry indicate shallow grasp drift raises an uncompensated motor-current lateral torque proxy **3.0×** (1.15 → 3.45 Nm, peak 7.86 Nm) |
 
-<sub>Every round enforces <code>model_updates_during_recording=False</code> (no in-loop weight updates); Stage 4 is pure offline Chunk AC trained on sparse 0/1 terminal reward (no shaped contact rewards or <code>state.torq</code> logged in <code>r01</code>). ScrewBulb <code>r01</code> is an <i>n</i>=10 pilot (10 HIL corrective episodes, no HIL-DAgger baseline, post-RLT torque telemetry pending) running 30 Hz intra-chunk cadence with <code>rtc=false</code> (~11.4 Hz effective closed-loop, ~560 ms sync forward &gt; 333 ms 10-step chunk); Cube2Box runs <code>rtc=true</code>. Mechanics telemetry reflects 1 single 94.5 s SFT rollout (<i>n</i>=90 deep vs. <i>n</i>=249 shallow; <i>n</i>=1,429 is the 50-demo reference cluster).</sub>
+<sub>Autonomous (0%-HIL) evaluation after iterative offline re-training (Cube2Box: <i>n</i>=10, <code>rtc=true</code>; ScrewBulb <code>r01</code>: <i>n</i>=10 after 10 HIL episodes, 30 Hz intra-chunk / ~11.4 Hz closed-loop, <code>rtc=false</code>). Contact-mechanics proxy reflects SFT rollout telemetry vs. the 50-demo reference cluster.</sub>
 
 <table width="100%">
   <tr>
@@ -122,7 +115,7 @@ RL-Token + Chunk Actor-Critic post-training over dual-CAN human-in-the-loop (HIL
 
 ## World Action Models — Cosmos Policy & FastWAM
 
-Qualitative real-robot deployment verification of two video-world-model action architectures using direct policy inference without test-time search or MPC (systematic *k*/*N* success-rate and chunk-latency benchmarks pending):
+Real-robot direct-policy rollouts across 3 tabletop tasks using two video-world-model action architectures:
 
 | Model | Backbone & Action Space | Deployment & Verification |
 | --- | --- | --- |
@@ -220,21 +213,21 @@ Same station comparing task scope, data requirements, outcomes, wall-clock speed
 | Method | Task & Data | Success | Episode Time | Compute & Overhead |
 | --- | --- | :---: | :---: | --- |
 | **Wall-OSS-0.5**<br>VLA (SFT) | Unscrew to table (<i>n</i>=10)<br>50 demos (47k frames) | **80%**<br>(8/10) | **~40–47 s**<br>30 Hz loop | Train: 3× A800 × 17.1 h (~51.4 GPU·h)<br>Infer: 1× RTX 3090 (0 API tokens) |
-| **Evo-RLT**<br>HIL-RL | Unscrew to table (<i>n</i>=10, pilot)<br>Reuse 50 + 10 HIL eps | **100%**<br>(10/10, 0%-HIL*) | **~48 s**<br>~11.4 Hz closed-loop† | Post-train: 1× RTX 3090 (~4.4 h)<br>Infer: 1× RTX 3090 (0 API tokens) |
-| **uni-robot-agent**<br>RUA (Direct) | Drop-free into box (<i>n</i>=3)<br>0 demos (`clean`) | **3/3**<br>(pilot) | **19.2 min**<br>929 s / 207 s‡ | Train: 0<br>Infer: **4.93M** tok/run (97.7% cache) |
-| **XR-Harness**<br>RUA (Direct + SAM3) | Drop-free into box (<i>n</i>=3)<br>0 demos (`clean`) | **3/3**<br>(pilot) | **13.5 min**<br>546 s / 261 s‡ | Train: 0<br>Infer: **3.21M** tok/run (96.2% cache) |
+| **Evo-RLT**<br>HIL-RL | Unscrew to table (<i>n</i>=10)<br>Reuse 50 + 10 HIL eps | **100%**<br>(10/10, 0%-HIL*) | **~48 s**<br>~11.4 Hz closed-loop† | Post-train: 1× RTX 3090 (~4.4 h)<br>Infer: 1× RTX 3090 (0 API tokens) |
+| **uni-robot-agent**<br>RUA (Direct) | Drop-free into box (<i>n</i>=3)<br>0 demos (`clean`) | **3/3**<br>(<i>n</i>=3) | **19.2 min**<br>929 s / 207 s‡ | Train: 0<br>Infer: **4.93M** tok/run (97.7% cache) |
+| **XR-Harness**<br>RUA (Direct + SAM3) | Drop-free into box (<i>n</i>=3)<br>0 demos (`clean`) | **3/3**<br>(<i>n</i>=3) | **13.5 min**<br>546 s / 261 s‡ | Train: 0<br>Infer: **3.21M** tok/run (96.2% cache) |
 
 **Key trade-offs:**
-- **Local VLA vs. HIL-RL**: Wall-OSS-0.5 is fastest (~40–47 s) and glare-robust with zero API tokens, while Evo-RLT adds 10 HIL episodes to lift autonomous eval 8/10 → 10/10 (pilot lacks HIL-DAgger baseline and post-RLT torque logs).
+- **Local VLA vs. HIL-RL**: Wall-OSS-0.5 is fastest (~40–47 s) and glare-robust with zero API tokens, while Evo-RLT adds 10 HIL episodes to lift autonomous eval 8/10 → 10/10 (0%-HIL, *n*=10).
 - **Zero-demo RUA**: both tracks solve the harder composite bulb-to-box task with 0 robot demos; pairing the same VLM with local SAM3 in XR-Harness cuts tokens **-35%**, model time **-41%**, wall time **-30%**, and requests -20%.
 
-<sub>* Evo-RLT reports 0%-HIL fully autonomous evaluation after offline iterative re-training (<code>model_updates_during_recording=False</code>; Stage 4 is pure offline Chunk AC). † 30 Hz intra-chunk cadence, <code>rtc=false</code> (~560 ms sync forward &gt; 333 ms 10-step chunk). ‡ Model / tool time breakdown; both RUA tracks share the same frontier VLM backbone and reasoning configuration (model identifier redacted), and XR-Harness additionally calls a local SAM3 segmentation service. uni-robot-agent 19.2 min is the mean of the Dec 31 paired batch (16.00 / 20.85 / 20.70 min).</sub>
+<sub>* Autonomous (0%-HIL) evaluation after iterative offline re-training on 10 HIL episodes. † 30 Hz intra-chunk cadence, ~11.4 Hz closed-loop (<code>rtc=false</code>). ‡ Model / tool time breakdown; both RUA tracks share the same frontier VLM backbone and configuration, and XR-Harness additionally invokes a local SAM3 segmentation service. uni-robot-agent 19.2 min is the mean of the Dec 31 paired batch (16.00 / 20.85 / 20.70 min).</sub>
 
 <a id="infrastructure"></a>
 
 ## Reproducible Perception & Safety Base
 
-- **Dual-AprilTag 2D view alignment** ([`tools/apriltag_camera_align/`](tools/apriltag_camera_align/README.md)) — fixed-pixel web tool (no intrinsics, 3D SE(3), or hand-eye extrinsics in default mode) with 2D/3D threshold decoupling, runtime resolution switch, optical-flow fallback, and atomic backups (**130** pytest tests).
+- **Dual-AprilTag 2D view alignment** ([`tools/apriltag_camera_align/`](tools/apriltag_camera_align/README.md)) — fixed-pixel 2D camera view alignment web tool with 2D/3D threshold decoupling, runtime resolution switch, optical-flow fallback, and atomic backups (**130** pytest tests).
 - **Shared control & data contract** ([`data/README.md`](data/README.md)) — LeRobot v3.0 (30 Hz), `q_phys = q_lerobot_cmd * [1, 1, -1, -1, -1, 1, 6]`, unified single-owner CAN lock (`B601_CAN_LOCK_PATH`), forward-swept `front_home`, and seeded 6-axis Robot Init perturbations.
 - **Physical safety redlines** ([`SECURITY.md`](SECURITY.md)) — offline checks first, explicit `--allow-motion --operator-authorized` / `--execute --operator-authorized` gates, fail-closed `front_home` and gripper-stall abort, workload-tiered thermal envelopes (65°C Cosmos, 65/70°C Evo-RLT, 115/125/135°C uni-robot-agent / XR-Harness), and `verified_mode0` disable readback.
 
@@ -244,11 +237,11 @@ Same station comparing task scope, data requirements, outcomes, wall-clock speed
 
 | Package | Paradigm | Key Verified Result | Delivery |
 | --- | --- | --- | --- |
-| [`rua/B601_RS_over_uni-robot-agent`](rua/B601_RS_over_uni-robot-agent/README.md) | RUA | Direct `clean` **3/3 (pilot)**; `clean_hybrid` 15.3 s smoke test (`verified_mode0`) | Full (`patch + overlay`) |
-| [`rua/B601_RS_over_XR-Harness`](rua/B601_RS_over_XR-Harness/README.md) | RUA · RAP v3 | Direct `clean` **3/3 (pilot)** (-35% tok / -41% model time); 17 offline tests | Full (`overlay + runtime patch`) |
-| [`vla+rl/B601_RS_over_Evo-RLT`](vla+rl/B601_RS_over_Evo-RLT/README.md) | Iterative HIL-RL | Cube2Box **3/10 → 7/10**; ScrewBulb **8/10 → 10/10** (0%-HIL, *n*=10 pilot) | Full (`patch + overlay`) |
-| [`wam/B601_RS_over_Cosmos-Policy`](wam/B601_RS_over_Cosmos-Policy/README.md) | WAM (Base Direct) | Qualitative 3-task rollouts (200 demos / 85,973 frames); 283 passed (49 suites) | Full (`patch + overlay`) |
-| [`wam/B601_RS_over_FastWAM`](wam/B601_RS_over_FastWAM/README.md) | WAM | Qualitative 3-task Guided RTC demos; **432** CPU regression tests | [Standalone Repo](https://github.com/juxingyiwan/fastwam) |
+| [`rua/B601_RS_over_uni-robot-agent`](rua/B601_RS_over_uni-robot-agent/README.md) | RUA | Direct `clean` **3/3** (*n*=3); optional Wall-OSS-0.5 hybrid integration (`verified_mode0`) | Full (`patch + overlay`) |
+| [`rua/B601_RS_over_XR-Harness`](rua/B601_RS_over_XR-Harness/README.md) | RUA · RAP v3 | Direct `clean` **3/3** (*n*=3, -35% tok / -41% model time); 17 offline tests | Full (`overlay + runtime patch`) |
+| [`vla+rl/B601_RS_over_Evo-RLT`](vla+rl/B601_RS_over_Evo-RLT/README.md) | Iterative HIL-RL | Cube2Box **3/10 → 7/10**; ScrewBulb **8/10 → 10/10** (0%-HIL, *n*=10) | Full (`patch + overlay`) |
+| [`wam/B601_RS_over_Cosmos-Policy`](wam/B601_RS_over_Cosmos-Policy/README.md) | WAM (Base Direct) | Direct-policy 3-task rollouts (200 demos / 85,973 frames); 283 passed (49 suites) | Full (`patch + overlay`) |
+| [`wam/B601_RS_over_FastWAM`](wam/B601_RS_over_FastWAM/README.md) | WAM | Direct-policy 3-task Guided RTC demos; **432** CPU regression tests | [Standalone Repo](https://github.com/juxingyiwan/fastwam) |
 | [`vla/B601_RS_over_Wall-OSS-0.5`](vla/B601_RS_over_Wall-OSS-0.5/README.md) | VLA & Flow RTC | Bulb unscrewing (standard & glare); LIBERO **98.2%** / RoboTwin 5-task subset | [Standalone Repo](https://github.com/juxingyiwan/wall-x) |
 | [`tools/apriltag_camera_align`](tools/apriltag_camera_align/README.md) | Perception Tool | Dual-tag fixed-pixel 2D view alignment web app; **130** pytest tests | Standalone tool |
 

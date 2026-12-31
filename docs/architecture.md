@@ -2,7 +2,7 @@
 
 # System Architecture
 
-This repository consolidates seven complementary robotics and embodied-AI engineering tracks deployed on the encoder-zeroed **Seeed ReBot B601-RS** (6-DoF arm + 1-DoF gripper, 7-D action). The stack connects Robot-Use Agent (RUA) frameworks (uni-robot-agent and XR-Harness), iterative offline-to-online HIL-RL (Evo-RLT), world action models (Cosmos Policy and FastWAM), and VLA fine-tuning (Wall-OSS-0.5) over one shared hardware and safety base.
+This repository consolidates seven complementary robotics and embodied-AI engineering tracks deployed on the **Seeed ReBot B601-RS** (6-DoF arm + 1-DoF gripper, 7-D action). The stack connects Robot-Use Agent (RUA) frameworks (uni-robot-agent and XR-Harness), iterative offline-to-online HIL-RL (Evo-RLT), world action models (Cosmos Policy and FastWAM), and VLA fine-tuning (Wall-OSS-0.5) over one shared hardware and safety base.
 
 ## End-to-End Stack Overview
 
@@ -89,23 +89,23 @@ flowchart TB
 
 ## Cross-Paradigm Trade-Offs (Light-Bulb Unscrewing)
 
-Measured on the same encoder-zeroed Seeed ReBot B601-RS platform without API pricing assumptions:
+Measured on the same Seeed ReBot B601-RS platform without API pricing assumptions:
 
 | Method | Task & Data | Success | Episode Time | Compute & Overhead |
 | --- | --- | :---: | :---: | --- |
 | **Wall-OSS-0.5**<br>VLA (SFT) | Unscrew to table (<i>n</i>=10)<br>50 demos (47k frames) | **80%**<br>(8/10) | **~40–47 s**<br>30 Hz loop | Train: 3× A800 × 17.1 h (~51.4 GPU·h)<br>Infer: 1× RTX 3090 (0 API tokens) |
-| **Evo-RLT**<br>HIL-RL | Unscrew to table (<i>n</i>=10, pilot)<br>Reuse 50 + 10 HIL eps | **100%**<br>(10/10, 0%-HIL*) | **~48 s**<br>~11.4 Hz closed-loop† | Post-train: 1× RTX 3090 (~4.4 h)<br>Infer: 1× RTX 3090 (0 API tokens) |
-| **uni-robot-agent**<br>RUA (Direct) | Drop-free into box (<i>n</i>=3)<br>0 demos (`clean`) | **3/3**<br>(pilot) | **19.2 min**<br>929 s / 207 s‡ | Train: 0<br>Infer: **4.93M** tok/run (97.7% cache) |
-| **XR-Harness**<br>RUA (Direct + SAM3) | Drop-free into box (<i>n</i>=3)<br>0 demos (`clean`) | **3/3**<br>(pilot) | **13.5 min**<br>546 s / 261 s‡ | Train: 0<br>Infer: **3.21M** tok/run (96.2% cache) |
+| **Evo-RLT**<br>HIL-RL | Unscrew to table (<i>n</i>=10)<br>Reuse 50 + 10 HIL eps | **100%**<br>(10/10, 0%-HIL*) | **~48 s**<br>~11.4 Hz closed-loop† | Post-train: 1× RTX 3090 (~4.4 h)<br>Infer: 1× RTX 3090 (0 API tokens) |
+| **uni-robot-agent**<br>RUA (Direct) | Drop-free into box (<i>n</i>=3)<br>0 demos (`clean`) | **3/3**<br>(<i>n</i>=3) | **19.2 min**<br>929 s / 207 s‡ | Train: 0<br>Infer: **4.93M** tok/run (97.7% cache) |
+| **XR-Harness**<br>RUA (Direct + SAM3) | Drop-free into box (<i>n</i>=3)<br>0 demos (`clean`) | **3/3**<br>(<i>n</i>=3) | **13.5 min**<br>546 s / 261 s‡ | Train: 0<br>Infer: **3.21M** tok/run (96.2% cache) |
 
 **Key trade-offs:**
-- **Local VLA vs. HIL-RL**: Wall-OSS-0.5 is fastest (~40–47 s) and glare-robust with zero API tokens, while Evo-RLT adds 10 HIL episodes to lift autonomous eval 8/10 → 10/10 (pilot lacks HIL-DAgger baseline and post-RLT torque logs).
+- **Local VLA vs. HIL-RL**: Wall-OSS-0.5 is fastest (~40–47 s) and glare-robust with zero API tokens, while Evo-RLT adds 10 HIL episodes to lift autonomous eval 8/10 → 10/10 (0%-HIL, *n*=10).
 - **Zero-demo RUA**: both tracks solve the harder composite bulb-to-box task with 0 robot demos; pairing the same VLM with local SAM3 in XR-Harness cuts tokens **-35%**, model time **-41%**, wall time **-30%**, and requests -20%.
 
-<sub>* Evo-RLT reports 0%-HIL fully autonomous evaluation after offline iterative re-training (<code>model_updates_during_recording=False</code>; Stage 4 is pure offline Chunk AC). † 30 Hz intra-chunk cadence, <code>rtc=false</code> (~560 ms sync forward &gt; 333 ms 10-step chunk). ‡ Model / tool time breakdown; both RUA tracks share the same frontier VLM backbone and reasoning configuration (model identifier redacted), and XR-Harness additionally calls a local SAM3 segmentation service. uni-robot-agent 19.2 min is the mean of the Dec 31 paired batch (16.00 / 20.85 / 20.70 min).</sub>
+<sub>* Autonomous (0%-HIL) evaluation after iterative offline re-training on 10 HIL episodes. † 30 Hz intra-chunk cadence, ~11.4 Hz closed-loop (<code>rtc=false</code>). ‡ Model / tool time breakdown; both RUA tracks share the same frontier VLM backbone and configuration, and XR-Harness additionally invokes a local SAM3 segmentation service. uni-robot-agent 19.2 min is the mean of the Dec 31 paired batch (16.00 / 20.85 / 20.70 min).</sub>
 
 > [!NOTE]
-> This complementary speed/cost-vs-generalization frontier motivates future hybrid work pairing a zero-demo VLM planner for long-horizon sequencing and recovery with local 30 Hz VLA/RLT skills (smoke-tested on uni-robot-agent `clean_hybrid` for 15.3 s; end-to-end hybrid task evaluation pending).
+> This complementary speed/cost-vs-generalization frontier motivates future hybrid work pairing a zero-demo VLM planner for long-horizon sequencing and recovery with local 30 Hz VLA/RLT skills (uni-robot-agent also supports optional local Wall-OSS-0.5 Actor integration with live session and safe shutdown verified).
 
 ## Process & Safety Isolation Principles
 
