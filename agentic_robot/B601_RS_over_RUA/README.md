@@ -15,11 +15,11 @@ Technical report: [uni-robot-agent Hybrid Agent Deep Dive](../../docs/rua_hybrid
 
 ## Real-Robot Demonstrations
 
-Direct `clean` mode (`"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."`) — zero-fault completion with `verified_mode0` shutdown:
+Direct `clean` mode (`"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."`) — `59.1 s` highlight from `19:26`, `9`-turn zero-fault completion with `verified_mode0` shutdown:
 
-| Standard Indoor Lighting (`60.2 s` highlight) | Daylight / Sunlight & Shadows (`57.8 s` highlight) |
-| :---: | :---: |
-| ![uni-robot-agent indoor unscrew and place](../../assets/rua/rua_unscrew_bulb_to_box_indoor.gif) | ![uni-robot-agent daylight unscrew and place](../../assets/rua/rua_unscrew_bulb_to_box_daylight.gif) |
+| Unscrew Bulb & Place Into Box (`59.1 s` highlight from `19:26` run) |
+| :---: |
+| ![uni-robot-agent unscrew bulb and place into box](../../assets/rua/rua_unscrew_bulb_to_box.gif) |
 
 ## Package Layout
 

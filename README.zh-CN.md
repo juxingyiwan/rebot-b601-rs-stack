@@ -33,11 +33,11 @@
 
 单张 **RTX 3090** 三进程隔离：解耦 B601 硬件服务（`:18830`）、零依赖纯 PyTorch `Wall-OSS-0.5` Actor（`:18834`）与 VLM Agent CLI（`:8765`）。上游仅做极简补丁（`6` 个文件、**`+35 / -10`** 行）引入 `deferred_step_observation`，消除 3 路串行相机在 `30 Hz` 动作块中的重开顿挫，配套纯 NumPy FK/DLS-IK/SLERP 与 **`verified_mode0`** 原子停机（`32/32` B601 + `5/5` Actor + `41` Agent 单测通过）。
 
-> 指令：*"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."* — Direct `clean` 闭环实机演示（剪辑自 `23:26` 与 `18:50` 两次零故障完整运行）。
+> 指令：*"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."* — Direct `clean` 闭环实机演示（`59.1 s` 剪辑版，源自 `19:26`、`9` 轮零故障完整运行，收尾 `verified_mode0`）。
 
-| 标准室内光（`60.2 s` 剪辑版） | 日光 / 强阴影扰动（`57.8 s` 剪辑版） |
-| :---: | :---: |
-| ![uni-robot-agent 室内光拧灯泡入盒](assets/rua/rua_unscrew_bulb_to_box_indoor.gif) | ![uni-robot-agent 日光阴影拧灯泡入盒](assets/rua/rua_unscrew_bulb_to_box_daylight.gif) |
+| 拧灯泡防掉落入盒（`59.1 s` 剪辑版，源自 `19:26` 运行） |
+| :---: |
+| ![uni-robot-agent 拧灯泡防掉落入盒](assets/rua/rua_unscrew_bulb_to_box.gif) |
 
 [复现包](agentic_robot/B601_RS_over_RUA/README.md) · [快速上手](agentic_robot/B601_RS_over_RUA/QUICKSTART.md) · [三进程架构报告](docs/rua_hybrid_agent.md)
 

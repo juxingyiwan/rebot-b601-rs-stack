@@ -58,14 +58,14 @@ flowchart LR
 | B601 integration, kinematics, safety & hybrid tests | **`32/32 OK`** (`4.982 s`) |
 | Standalone `walloss05` Actor backend tests | **`5/5 OK`** (`0.687 s`) |
 | CLI `--validate-config` (`clean_hybrid`, `hybrid`, `--vla-review`) | All `Configuration valid` |
-| **Direct `clean` real-robot runs** (`"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."`) | Two verified full runs — indoor lighting (`23:26` wall time) and daylight / strong shadows (`18:50` wall time): bulb unscrewed (wrist camera verified empty socket) and placed fully inside the black box, zero fault, `shutdown: completed`, **`verified_mode0`** |
+| **Direct `clean` real-robot runs** (`"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."`) | Three verified full runs — latest `19:26` (`9` turns, `301` steps) alongside prior indoor (`23:26`) and daylight / strong shadows (`18:50`) runs: bulb unscrewed (low/wrist camera verified empty socket) and placed fully inside the black box, zero fault, `shutdown: completed`, **`verified_mode0`** |
 | **20-min session-budget safety test** (prior limit) | Auto-homed cleanly with zero hardware damage; budget raised to `30` min |
 | **Hybrid `clean_hybrid` + local `Wall-OSS-0.5` Actor** | Executed initial live `actor_sessions` (`3` sessions, clean `operator_signal` homing & **`verified_mode0`** shutdown in `15.3 s`) |
 
-### Real-Robot Demo Highlights (Direct `clean`)
+### Real-Robot Demo Highlight (Direct `clean`)
 
-| Standard Indoor Lighting (`60.2 s` from `23:26` run) | Daylight / Sunlight & Shadows (`57.8 s` from `18:50` run) |
-| :---: | :---: |
-| ![uni-robot-agent indoor unscrew and place](../assets/rua/rua_unscrew_bulb_to_box_indoor.gif) | ![uni-robot-agent daylight unscrew and place](../assets/rua/rua_unscrew_bulb_to_box_daylight.gif) |
+| Unscrew Bulb & Place Into Box (`59.1 s` highlight from `19:26` run) |
+| :---: |
+| ![uni-robot-agent unscrew bulb and place into box](../assets/rua/rua_unscrew_bulb_to_box.gif) |
 
 > Internal API relay adapters, private endpoints, and credentials are omitted from `agentic_robot/B601_RS_over_RUA/`; connect any standard OpenAI- or DeepSeek-compatible endpoint via `UNI_ROBOT_AGENT_API_KEY` and `--provider-url`.
