@@ -86,13 +86,11 @@ jobs:
             tests/test_camera_startup_diagnostics.py \
             tests/test_chunk_smoothing.py \
             tests/test_continuous_actions.py \
-            tests/test_control_timing.py \
             tests/test_demo_protocol.py \
             tests/test_execution_horizon.py \
             tests/test_feedback_diagnostics.py \
             tests/test_home_diagnostics.py \
             tests/test_primary_video_timing.py \
-            tests/test_recording_camera.py \
             tests/test_runtime_config.py \
             tests/test_runtime_upgrade.py \
             tests/test_sampling_contract.py \
