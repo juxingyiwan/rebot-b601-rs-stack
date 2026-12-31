@@ -110,8 +110,16 @@ jobs:
           python-version: "3.12"
       - name: Clone pinned XR-Harness baseline
         run: |
-          git clone https://github.com/X-Square-Robot/xr-harness.git /tmp/xr-harness
-          git -C /tmp/xr-harness checkout 4156958d06ce5a6acf6c74662d5933430df7d534
+          mkdir -p /tmp/xr-harness
+          git init /tmp/xr-harness
+          git -C /tmp/xr-harness remote add origin https://github.com/X-Square-Robot/xr-harness.git
+          if git -C /tmp/xr-harness fetch --depth 1 origin 4156958d06ce5a6acf6c74662d5933430df7d534; then
+            git -C /tmp/xr-harness checkout FETCH_HEAD
+          else
+            echo "[warn] shallow fetch failed; falling back to pinned commit tarball"
+            curl -fsSL https://github.com/X-Square-Robot/xr-harness/archive/4156958d06ce5a6acf6c74662d5933430df7d534.tar.gz \
+              | tar -xz --strip-components=1 -C /tmp/xr-harness
+          fi
       - name: Apply and verify B601-RS overlay
         env:
           XR_HARNESS_REPO: /tmp/xr-harness

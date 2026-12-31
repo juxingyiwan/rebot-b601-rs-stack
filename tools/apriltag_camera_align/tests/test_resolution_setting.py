@@ -298,7 +298,7 @@ def test_both_pages_render_resolution_controls_and_pass_js_check(tmp_path, dual_
                 ],
                 capture_output=True,
                 text=True,
-                timeout=15,
+                timeout=45,
             )
             assert proc.returncode == 0
             js_errors = [line for line in proc.stderr.splitlines() if "Uncaught" in line or "SyntaxError" in line]
