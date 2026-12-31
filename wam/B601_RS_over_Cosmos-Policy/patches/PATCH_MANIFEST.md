@@ -28,7 +28,7 @@ Verified cleanly with `git apply --check`, `git apply`, and `git apply --reverse
 | `compat/client/` | `33` `.py` | Standalone B601 hardware client (`25` top-level modules: `episode.py`, `client.py`, `front_home.py`, `native_homing.py`, `home_geometry.py`, `robot_init.py`, `zero_servo.py`, `recording_camera.py`, etc. + `8` `tools/` & diagnostics modules) |
 | `compat/*.sh` | `3` `.sh` | `run_episode_native.sh` (with validated `--print-config`), `check_env.sh`, `run_offline_tests.sh` |
 | `configs/` | `4` `.json` | Sanitized `real_v0.example.json` and `tasks/{closed_top_drawer,grasp_cube_to_bowl,pick_pen}.example.json` |
-| `tests/` | `50` `.py` | Hardware-free pure-B601 tests (`__init__.py`, `conftest.py`, `39` pytest unit-test suites, `1` compat re-export `test_transport_retry.py`, and `8` standalone loop scripts; `bash compat/run_offline_tests.sh` in lab env: **283 passed, 2 skipped, 0 failed**; `27` driver-free pure-Python suites run on every push in GitHub Actions CI) |
+| `tests/` | `50` `.py` | Hardware-free pure-B601 tests (`__init__.py`, `conftest.py`, `39` pytest unit-test suites, `1` compat re-export `test_transport_retry.py`, and `8` standalone loop scripts; `bash compat/run_offline_tests.sh` in lab env: **283 passed, 2 skipped, 0 failed**; `22` driver-free pure-Python suites run on every push in GitHub Actions CI) |
 
 ### Offline Verification Baseline
 

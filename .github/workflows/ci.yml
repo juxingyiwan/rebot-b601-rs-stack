@@ -91,13 +91,8 @@ jobs:
             tests/test_execution_horizon.py \
             tests/test_feedback_diagnostics.py \
             tests/test_home_diagnostics.py \
-            tests/test_native_video_timing.py \
-            tests/test_preflight_camera.py \
             tests/test_primary_video_timing.py \
             tests/test_recording_camera.py \
-            tests/test_recording_camera_episode.py \
-            tests/test_recording_window.py \
-            tests/test_robot_init_guards.py \
             tests/test_runtime_config.py \
             tests/test_runtime_upgrade.py \
             tests/test_sampling_contract.py \
