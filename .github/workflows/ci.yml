@@ -96,7 +96,9 @@ jobs:
           bash vla+rl/B601_RS_over_Evo-RLT/scripts/install_overlay.sh
           bash vla+rl/B601_RS_over_Evo-RLT/scripts/install_overlay.sh --check
       - name: Install pure-Python dependencies
-        run: pip install numpy scipy pyyaml pytest
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install numpy scipy pyyaml pytest
       - name: Run hardware-free B601 safety & guardrail tests
         working-directory: ${{ runner.temp }}/Evo-RLT
         env:
