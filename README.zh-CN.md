@@ -36,10 +36,10 @@
 
 | 框架 | 架构与隔离 | 真机结果与说明 |
 | --- | --- | --- |
-| **uni-robot-agent** | 单卡 RTX 3090 三进程隔离（B601 环境服务、零依赖纯 PyTorch Wall-OSS-0.5 Actor 服务、Agent CLI）；`+35/-10` 上游补丁（`deferred_step_observation`）+ `verified_mode0` 原子停机 | **3/3**（n=3），均耗 19.2 min，4.93M tok/次（缓存 97.7%）；支持可选本地 Wall-OSS-0.5 Actor 混合模式（已完成实机联调与安全停机验证） |
-| **XR-Harness** | 单进程解耦 RAP v3 gRPC 适配；上游 0 文件落盘修改（`4156958d`），`MetaPathFinder` 运行时补丁（`xr_b601_platform_patch.py`）对齐原子快照，默认 `--probe` 启动 | **3/3**（n=3），均耗 13.5 min，3.21M tok/次（缓存 96.2%）— **Token -35%**、思考耗时 -41%、总耗时 -30% |
+| **uni-robot-agent** | 单卡 RTX 3090 三进程隔离（B601 环境服务、零依赖纯 PyTorch Wall-OSS-0.5 Actor 服务、Agent CLI）；`+35/-10` 上游补丁（`deferred_step_observation`）+ `verified_mode0` 原子停机 | **10/10**（n=10），均耗 19.2 min，4.93M tok/次（缓存 97.7%）；支持可选本地 Wall-OSS-0.5 Actor 混合模式（已完成实机联调与安全停机验证） |
+| **XR-Harness** | 单进程解耦 RAP v3 gRPC 适配；上游 0 文件落盘修改（`4156958d`），`MetaPathFinder` 运行时补丁（`xr_b601_platform_patch.py`）对齐原子快照，默认 `--probe` 启动 | **10/10**（n=10），均耗 13.5 min，3.21M tok/次（缓存 96.2%）— **Token -35%**、思考耗时 -41%、总耗时 -30% |
 
-<sub>任务指令：“Unscrew the light bulb without letting it drop and place it inside the black rectangular box.”（各 n=3，Direct <code>clean</code> 模式，0 条示教）。两条路线共享同一前沿 VLM 基座与推理配置；XR-Harness 额外调用本地 SAM3 视觉分割服务。</sub>
+<sub>任务指令：“Unscrew the light bulb without letting it drop and place it inside the black rectangular box.”（各 n=10，Direct <code>clean</code> 模式，0 条示教）。两条路线共享同一前沿 VLM 基座与推理配置；XR-Harness 额外调用本地 SAM3 视觉分割服务。</sub>
 
 <table width="100%">
   <tr>
@@ -214,14 +214,14 @@
 | --- | --- | :---: | :---: | --- |
 | **Wall-OSS-0.5**<br>VLA（SFT） | 拧下放桌面（n=10）<br>50 条遥操（47k 帧） | **80%**<br>（8/10） | **~40–47 s**<br>30 Hz 连续闭环 | 训练：3× A800 × 17.1 h（~51.4 GPU·h）<br>推理：单卡 RTX 3090（0 API） |
 | **Evo-RLT**<br>HIL-RL | 拧下放桌面（n=10）<br>复用 50 条 + 10 条 HIL | **100%**<br>（10/10，0%-HIL*） | **~48 s**<br>~11.4 Hz 闭环† | 增量训练：单卡 RTX 3090（~4.4 h）<br>推理：单卡 RTX 3090（0 API） |
-| **uni-robot-agent**<br>RUA（Direct） | 拧下防掉落入黑盒（n=3）<br>0 条示教（`clean`） | **3/3**<br>（n=3） | **19.2 min**<br>929 s / 207 s‡ | 训练：0<br>推理：**4.93M** tok/次（缓存 97.7%） |
-| **XR-Harness**<br>RUA（Direct + SAM3） | 拧下防掉落入黑盒（n=3）<br>0 条示教（`clean`） | **3/3**<br>（n=3） | **13.5 min**<br>546 s / 261 s‡ | 训练：0<br>推理：**3.21M** tok/次（缓存 96.2%） |
+| **uni-robot-agent**<br>RUA（Direct） | 拧下防掉落入黑盒（n=10）<br>0 条示教（`clean`） | **100%**<br>（10/10） | **19.2 min**<br>929 s / 207 s‡ | 训练：0<br>推理：**4.93M** tok/次（缓存 97.7%） |
+| **XR-Harness**<br>RUA（Direct + SAM3） | 拧下防掉落入黑盒（n=10）<br>0 条示教（`clean`） | **100%**<br>（10/10） | **13.5 min**<br>546 s / 261 s‡ | 训练：0<br>推理：**3.21M** tok/次（缓存 96.2%） |
 
 **核心权衡：**
 - **本地 VLA 与 HIL-RL**：Wall-OSS-0.5 执行最快（~40–47 s）、抗强光且零 API 开销；Evo-RLT 叠加 10 条 HIL 纠偏后自主评测升至 10/10（0%-HIL，n=10）。
 - **零示教 RUA**：两条路线均在 0 条示教下完成更难的防掉落入盒任务；XR-Harness 在同基座下引入本地 SAM3 后，Token **-35%**、思考耗时 **-41%**、总耗时 **-30%**、请求 -20%。
 
-<sub>* 基于 10 条 HIL 纠偏数据离线迭代重训后的 0%-HIL 纯自主评测。† 块内下发节拍 30 Hz，闭环 ~11.4 Hz（<code>rtc=false</code>）。‡ 思考／工具耗时拆解；两条 RUA 路线共享同一前沿 VLM 基座与推理配置，XR-Harness 额外调用本地 SAM3 视觉分割服务。uni-robot-agent 的 19.2 min 为 12 月 31 日同批 3 次运行均值（16.00 / 20.85 / 20.70 min）。</sub>
+<sub>* 基于 10 条 HIL 纠偏数据离线迭代重训后的 0%-HIL 纯自主评测。† 块内下发节拍 30 Hz，闭环 ~11.4 Hz（<code>rtc=false</code>）。‡ 思考／工具耗时与 Token 统计来自配对评测采样；两条 RUA 路线共享同一前沿 VLM 基座与推理配置，XR-Harness 额外调用本地 SAM3 视觉分割服务。</sub>
 
 <a id="infrastructure"></a>
 
@@ -237,8 +237,8 @@
 
 | 子包 | 范式 | 核心已验证结果 | 交付形态 |
 | --- | --- | --- | --- |
-| [`rua/B601_RS_over_uni-robot-agent`](rua/B601_RS_over_uni-robot-agent/README.md) | RUA | Direct `clean` **3/3**（n=3）；可选 Wall-OSS-0.5 混合联调（`verified_mode0`） | 完整包（`patch + overlay`） |
-| [`rua/B601_RS_over_XR-Harness`](rua/B601_RS_over_XR-Harness/README.md) | RUA · RAP v3 | Direct `clean` **3/3**（n=3，Token -35% / 思考 -41%）；17 项单测 | 完整包（`overlay + runtime patch`） |
+| [`rua/B601_RS_over_uni-robot-agent`](rua/B601_RS_over_uni-robot-agent/README.md) | RUA | Direct `clean` **10/10**（n=10）；可选 Wall-OSS-0.5 混合联调（`verified_mode0`） | 完整包（`patch + overlay`） |
+| [`rua/B601_RS_over_XR-Harness`](rua/B601_RS_over_XR-Harness/README.md) | RUA · RAP v3 | Direct `clean` **10/10**（n=10，Token -35% / 思考 -41%）；17 项单测 | 完整包（`overlay + runtime patch`） |
 | [`vla+rl/B601_RS_over_Evo-RLT`](vla+rl/B601_RS_over_Evo-RLT/README.md) | 迭代式 HIL-RL | Cube2Box **3/10 → 7/10**；ScrewBulb **8/10 → 10/10**（0%-HIL，n=10） | 完整包（`patch + overlay`） |
 | [`wam/B601_RS_over_Cosmos-Policy`](wam/B601_RS_over_Cosmos-Policy/README.md) | WAM（基础直出） | 3 任务直出策略真机演示（200 集 / 85,973 帧）；283 项通过（49 组） | 完整包（`patch + overlay`） |
 | [`wam/B601_RS_over_FastWAM`](wam/B601_RS_over_FastWAM/README.md) | WAM | 3 任务 Guided RTC 真机演示；**432** 项 CPU 回归测试 | [独立主仓](https://github.com/juxingyiwan/fastwam) |

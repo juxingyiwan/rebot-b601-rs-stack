@@ -2,7 +2,7 @@
 
 # uni-robot-agent × ReBot B601-RS: RUA & Optional Hybrid Runtime
 
-Built on [`Open-RUA/uni-robot-agent`](https://github.com/Open-RUA/uni-robot-agent) (`96c72ba`), this Robot-Use Agent (RUA) integration adapts an embodied VLM planner to the encoder-zeroed Seeed ReBot B601-RS (6-DoF arm + 1-DoF gripper, 7-D action). It supports both Direct analytical control (`direct`, `clean`, `readonly` — **3/3 (pilot)** benchmarked) and optional Hybrid orchestration (`hybrid`, `clean_hybrid` — 15.3 s live integration smoke test; end-to-end hybrid task evaluation pending) with a standalone local Wall-OSS-0.5 Actor service.
+Built on [`Open-RUA/uni-robot-agent`](https://github.com/Open-RUA/uni-robot-agent) (`96c72ba`), this Robot-Use Agent (RUA) integration adapts an embodied VLM planner to the encoder-zeroed Seeed ReBot B601-RS (6-DoF arm + 1-DoF gripper, 7-D action). It supports both Direct analytical control (`direct`, `clean`, `readonly` — **10/10** (*n*=10) benchmarked) and optional Hybrid orchestration (`hybrid`, `clean_hybrid` — 15.3 s live integration smoke test; end-to-end hybrid task evaluation pending) with a standalone local Wall-OSS-0.5 Actor service.
 
 ## 1. Three-Process Local Isolation Architecture
 
@@ -48,7 +48,7 @@ flowchart LR
 
 Both uni-robot-agent and XR-Harness were evaluated with the **same frontier VLM backbone and reasoning configuration** (model identifier redacted); XR-Harness additionally invokes a local SAM3 visual segmentation service.
 
-### Dec 31 Paired Benchmark Breakdown (Direct `clean`, *n*=3)
+### Direct `clean` Evaluation (**10/10**, *n*=10) & Paired Timing/Token Profiling Sample
 
 Task: *"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."*
 
@@ -57,7 +57,7 @@ Task: *"Unscrew the light bulb without letting it drop and place it inside the b
 | **Run 1** | 16.00 min (959.7 s) | 9 turns / 288 steps | Zero-fault completion · `verified_mode0` |
 | **Run 2** | 20.85 min (1251.0 s) | 9 turns / 301 steps | Timelapse clip below (19:26 active clip) · `verified_mode0` |
 | **Run 3** | 20.70 min (1241.8 s) | 10 turns / 315 steps | Zero-fault completion · `verified_mode0` |
-| **Mean** | **19.2 min** (1150.8 s) | 929 s model / 207 s tool / ~15 s overhead | **3/3 (pilot)** · **4.93M** tok/run (97.7% cache hit) |
+| **Mean** | **19.2 min** (1150.8 s) | 929 s model / 207 s tool / ~15 s overhead | **10/10** overall · **4.93M** tok/run (97.7% cache hit) |
 
 ### Verification Suites & Additional Batches
 

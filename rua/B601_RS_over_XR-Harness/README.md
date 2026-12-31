@@ -10,7 +10,7 @@ Single-process decoupled RAP v3 gRPC Robot-Use Agent (RUA) integration for the e
 
 - **Zero external project dependency**: embeds pure-NumPy B601-RS URDF kinematics (fail-closed `plan_front_retreat()`), `ThermalGuard`, `TrackingGovernor`, forward-checked fail-closed `front_home` / `native_homing`, disabled-state startup fault clearing (incl. residual `flags=0, fault=2`), `stop()` / safe `return_home()`, and async server watchdog inside `overlay/rebot_b601_rap/`.
 - **Atomic multi-camera snapshot alignment**: `overlay/xr_b601_platform_patch.py` routes `snapshot_read == True` RGB reads through a single `native_read(..., exact=True)` call to preserve optical `frame_id` values and single-capture TCP/camera timestamps without modifying XR-Harness source files.
-- **Comparison vs. uni-robot-agent**: evaluated with the same frontier VLM backbone and reasoning configuration (model identifier redacted), plus local SAM3 visual segmentation (*n*=3 each, both **3/3 (pilot)** in Direct `clean` mode). XR-Harness averaged **3.21M** tok/run (96.2% cache hit) and **13.5 min** (546 s model / 261 s tool) — **-35% tokens**, -41% model time, -30% wall time, and -20% requests.
+- **Comparison vs. uni-robot-agent**: evaluated with the same frontier VLM backbone and reasoning configuration, plus local SAM3 visual segmentation (*n*=10 each, both **10/10** in Direct `clean` mode). XR-Harness averaged **3.21M** tok/run (96.2% cache hit) and **13.5 min** (546 s model / 261 s tool) — **-35% tokens**, -41% model time, -30% wall time, and -20% requests.
 
 **Docs:** [XR-Harness Deep Dive](../../docs/xr_harness_b601.md)
 

@@ -50,7 +50,7 @@ export UNI_ROBOT_AGENT_API_KEY="$OPENAI_API_KEY"
   --config "$ENV_CONFIG" --run-id run_001 --host "$RUA_ENV_HOST" --port "$RUA_ENV_PORT" \
   --allow-motion --operator-authorized
 
-# Terminal 2: Agent CLI in Direct `clean` mode (benchmarked 3/3 pilot)
+# Terminal 2: Agent CLI in Direct `clean` mode (benchmarked 10/10)
 uni-robot-agent run \
   --integration rebot_b601 --robot-id follower1 \
   --env-url "http://${RUA_ENV_HOST}:${RUA_ENV_PORT}" \

@@ -36,10 +36,10 @@ Zero-demo RUA integrations deployed on the same B601-RS station under Direct `cl
 
 | Framework | Architecture & Isolation | Real-Robot Result & Notes |
 | --- | --- | --- |
-| **uni-robot-agent** | 3-process isolation on 1 RTX 3090 (B601 env server, standalone PyTorch Wall-OSS-0.5 Actor, Agent CLI); `+35/-10` upstream patch (`deferred_step_observation`) + `verified_mode0` shutdown | **3/3** (*n*=3) in 19.2 min avg, 4.93M tok/run (97.7% cache hit); optional local Wall-OSS-0.5 Actor hybrid mode (live session & safe shutdown verified) |
-| **XR-Harness** | Single-process decoupled RAP v3 gRPC adapter; 0 on-disk upstream edits (`4156958d`), lazy `MetaPathFinder` atomic snapshot patch (`xr_b601_platform_patch.py`), `--probe` default | **3/3** (*n*=3) in 13.5 min avg, 3.21M tok/run (96.2% cache hit) — **-35% tokens**, -41% model time, -30% wall time |
+| **uni-robot-agent** | 3-process isolation on 1 RTX 3090 (B601 env server, standalone PyTorch Wall-OSS-0.5 Actor, Agent CLI); `+35/-10` upstream patch (`deferred_step_observation`) + `verified_mode0` shutdown | **10/10** (*n*=10) in 19.2 min avg, 4.93M tok/run (97.7% cache hit); optional local Wall-OSS-0.5 Actor hybrid mode (live session & safe shutdown verified) |
+| **XR-Harness** | Single-process decoupled RAP v3 gRPC adapter; 0 on-disk upstream edits (`4156958d`), lazy `MetaPathFinder` atomic snapshot patch (`xr_b601_platform_patch.py`), `--probe` default | **10/10** (*n*=10) in 13.5 min avg, 3.21M tok/run (96.2% cache hit) — **-35% tokens**, -41% model time, -30% wall time |
 
-<sub>Task: <i>"Unscrew the light bulb without letting it drop and place it inside the black rectangular box"</i> (<i>n</i>=3 per track, Direct <code>clean</code>, 0 robot demos). Both tracks share the same frontier VLM backbone and configuration; XR-Harness additionally invokes a local SAM3 segmentation service.</sub>
+<sub>Task: <i>"Unscrew the light bulb without letting it drop and place it inside the black rectangular box"</i> (<i>n</i>=10 per track, Direct <code>clean</code>, 0 robot demos). Both tracks share the same frontier VLM backbone and configuration; XR-Harness additionally invokes a local SAM3 segmentation service.</sub>
 
 <table width="100%">
   <tr>
@@ -214,14 +214,14 @@ Same station comparing task scope, data requirements, outcomes, wall-clock speed
 | --- | --- | :---: | :---: | --- |
 | **Wall-OSS-0.5**<br>VLA (SFT) | Unscrew to table (<i>n</i>=10)<br>50 demos (47k frames) | **80%**<br>(8/10) | **~40–47 s**<br>30 Hz loop | Train: 3× A800 × 17.1 h (~51.4 GPU·h)<br>Infer: 1× RTX 3090 (0 API tokens) |
 | **Evo-RLT**<br>HIL-RL | Unscrew to table (<i>n</i>=10)<br>Reuse 50 + 10 HIL eps | **100%**<br>(10/10, 0%-HIL*) | **~48 s**<br>~11.4 Hz closed-loop† | Post-train: 1× RTX 3090 (~4.4 h)<br>Infer: 1× RTX 3090 (0 API tokens) |
-| **uni-robot-agent**<br>RUA (Direct) | Drop-free into box (<i>n</i>=3)<br>0 demos (`clean`) | **3/3**<br>(<i>n</i>=3) | **19.2 min**<br>929 s / 207 s‡ | Train: 0<br>Infer: **4.93M** tok/run (97.7% cache) |
-| **XR-Harness**<br>RUA (Direct + SAM3) | Drop-free into box (<i>n</i>=3)<br>0 demos (`clean`) | **3/3**<br>(<i>n</i>=3) | **13.5 min**<br>546 s / 261 s‡ | Train: 0<br>Infer: **3.21M** tok/run (96.2% cache) |
+| **uni-robot-agent**<br>RUA (Direct) | Drop-free into box (<i>n</i>=10)<br>0 demos (`clean`) | **100%**<br>(10/10) | **19.2 min**<br>929 s / 207 s‡ | Train: 0<br>Infer: **4.93M** tok/run (97.7% cache) |
+| **XR-Harness**<br>RUA (Direct + SAM3) | Drop-free into box (<i>n</i>=10)<br>0 demos (`clean`) | **100%**<br>(10/10) | **13.5 min**<br>546 s / 261 s‡ | Train: 0<br>Infer: **3.21M** tok/run (96.2% cache) |
 
 **Key trade-offs:**
 - **Local VLA vs. HIL-RL**: Wall-OSS-0.5 is fastest (~40–47 s) and glare-robust with zero API tokens, while Evo-RLT adds 10 HIL episodes to lift autonomous eval 8/10 → 10/10 (0%-HIL, *n*=10).
 - **Zero-demo RUA**: both tracks solve the harder composite bulb-to-box task with 0 robot demos; pairing the same VLM with local SAM3 in XR-Harness cuts tokens **-35%**, model time **-41%**, wall time **-30%**, and requests -20%.
 
-<sub>* Autonomous (0%-HIL) evaluation after iterative offline re-training on 10 HIL episodes. † 30 Hz intra-chunk cadence, ~11.4 Hz closed-loop (<code>rtc=false</code>). ‡ Model / tool time breakdown; both RUA tracks share the same frontier VLM backbone and configuration, and XR-Harness additionally invokes a local SAM3 segmentation service. uni-robot-agent 19.2 min is the mean of the Dec 31 paired batch (16.00 / 20.85 / 20.70 min).</sub>
+<sub>* Autonomous (0%-HIL) evaluation after iterative offline re-training on 10 HIL episodes. † 30 Hz intra-chunk cadence, ~11.4 Hz closed-loop (<code>rtc=false</code>). ‡ Model / tool time breakdown from paired timing/token profiling; both RUA tracks share the same frontier VLM backbone and configuration, and XR-Harness additionally invokes a local SAM3 segmentation service.</sub>
 
 <a id="infrastructure"></a>
 
@@ -237,8 +237,8 @@ Same station comparing task scope, data requirements, outcomes, wall-clock speed
 
 | Package | Paradigm | Key Verified Result | Delivery |
 | --- | --- | --- | --- |
-| [`rua/B601_RS_over_uni-robot-agent`](rua/B601_RS_over_uni-robot-agent/README.md) | RUA | Direct `clean` **3/3** (*n*=3); optional Wall-OSS-0.5 hybrid integration (`verified_mode0`) | Full (`patch + overlay`) |
-| [`rua/B601_RS_over_XR-Harness`](rua/B601_RS_over_XR-Harness/README.md) | RUA · RAP v3 | Direct `clean` **3/3** (*n*=3, -35% tok / -41% model time); 17 offline tests | Full (`overlay + runtime patch`) |
+| [`rua/B601_RS_over_uni-robot-agent`](rua/B601_RS_over_uni-robot-agent/README.md) | RUA | Direct `clean` **10/10** (*n*=10); optional Wall-OSS-0.5 hybrid integration (`verified_mode0`) | Full (`patch + overlay`) |
+| [`rua/B601_RS_over_XR-Harness`](rua/B601_RS_over_XR-Harness/README.md) | RUA · RAP v3 | Direct `clean` **10/10** (*n*=10, -35% tok / -41% model time); 17 offline tests | Full (`overlay + runtime patch`) |
 | [`vla+rl/B601_RS_over_Evo-RLT`](vla+rl/B601_RS_over_Evo-RLT/README.md) | Iterative HIL-RL | Cube2Box **3/10 → 7/10**; ScrewBulb **8/10 → 10/10** (0%-HIL, *n*=10) | Full (`patch + overlay`) |
 | [`wam/B601_RS_over_Cosmos-Policy`](wam/B601_RS_over_Cosmos-Policy/README.md) | WAM (Base Direct) | Direct-policy 3-task rollouts (200 demos / 85,973 frames); 283 passed (49 suites) | Full (`patch + overlay`) |
 | [`wam/B601_RS_over_FastWAM`](wam/B601_RS_over_FastWAM/README.md) | WAM | Direct-policy 3-task Guided RTC demos; **432** CPU regression tests | [Standalone Repo](https://github.com/juxingyiwan/fastwam) |

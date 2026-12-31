@@ -10,13 +10,13 @@ Robot-Use Agent (RUA) integration for the encoder-zeroed **Seeed ReBot B601-RS**
 
 - **Process 1 (Environment Server)**: B601 Environment Server owning `can0` (`B601_CAN_LOCK_PATH`) and 3 sequential V4L2 USB cameras (`front`, `front_low`, `side` [wrist]).
 - **Process 2 (Optional Standalone Actor)**: zero-dependency pure-PyTorch Wall-OSS-0.5 Actor backend (`uni_robot_agent.actor.v3`, zero `evo_rlt` / `lerobot` imports; used only in optional `hybrid` / `clean_hybrid` mode).
-- **Process 3 (Agent CLI & Monitor)**: supports `direct`, `clean`, `readonly` (benchmarked **3/3 (pilot)**), plus optional `hybrid` / `clean_hybrid` (15.3 s live integration smoke test; end-to-end hybrid task eval pending).
+- **Process 3 (Agent CLI & Monitor)**: supports `direct`, `clean`, `readonly` (benchmarked **10/10** (*n*=10)), plus optional `hybrid` / `clean_hybrid` (15.3 s live integration smoke test; end-to-end hybrid task eval pending).
 
 **Docs:** [uni-robot-agent Deep Dive](../../docs/rua_hybrid_agent.md)
 
 ## Real-Robot Demonstration
 
-Direct `clean` mode (*"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."*) — 19:26 run (59.1 s timelapse), 9-turn zero-fault completion with `verified_mode0` shutdown (Dec 31 paired batch *n*=3, mean **19.2 min**):
+Direct `clean` mode (*"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."*) — 19:26 run (59.1 s timelapse), 9-turn zero-fault completion with `verified_mode0` shutdown (**10/10**, *n*=10; paired profiling mean **19.2 min**):
 
 <table width="100%">
   <tr>
