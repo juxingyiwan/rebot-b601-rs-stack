@@ -14,8 +14,6 @@ TEMPERATURE_LIMIT_C = _driver_limits()['temperature_limit_c']
 RAW_FRAME_LIMIT = 512
 UNSIGNED_INT16_NEG_MIN_C = 3276.8
 UNSIGNED_INT16_MAX_C = 6553.6
-_SENTINEL_GLITCH_STREAK = 0
-_MAX_SENTINEL_GLITCH_STREAK = 5
 
 
 class MotorFeedbackError(RuntimeError):
@@ -30,8 +28,12 @@ def _is_sentinel_temp(value):
     return UNSIGNED_INT16_NEG_MIN_C <= value <= UNSIGNED_INT16_MAX_C
 
 
-def filter_temperatures(temperatures, *, max_glitch_streak=_MAX_SENTINEL_GLITCH_STREAK):
-    """Filter transient RobStride uint16 negative-temperature wraparound (e.g., 6533.6 C = -20 C)."""
+def filter_temperatures(temperatures):
+    """Separate RobStride uint16 negative-temperature wraparound sentinels (e.g., 6533.6 C = -20 C) from valid reads.
+
+    Persistent negative-sentinel readings are isolated per frame as compat glitches so valid motors
+    continue to be checked against TEMPERATURE_LIMIT_C, while an all-sentinel frame still fails closed.
+    """
     valid = {}
     glitches = {}
     for name, raw in temperatures.items():

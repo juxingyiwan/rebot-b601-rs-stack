@@ -115,7 +115,7 @@ def _build_managed_follower_class(hw: Any, base_cls: type) -> type:
 
 
 class _HomingFeedbackBridge:
-    """Adapter exposing RealB601Hardware polling as cosmos_policy_client FeedbackMonitor."""
+    """Adapter exposing RealB601Hardware polling as a FeedbackMonitor for external homing."""
 
     def __init__(self, hw: RealB601Hardware) -> None:
         self.hw = hw
@@ -218,13 +218,18 @@ class RealB601Hardware:
         import os
         import tempfile
 
+        canonical = Path(tempfile.gettempdir()) / f"rebot-b601-{self.cfg.can_channel}.lock"
         env_lock = os.environ.get("B601_CAN_LOCK_PATH", "").strip()
+        lock_targets: list[Path] = []
         if env_lock:
-            lock_targets = [Path(env_lock).expanduser()]
-        elif self.cfg.lock_paths:
-            lock_targets = [Path(raw_path).expanduser() for raw_path in self.cfg.lock_paths]
+            env_path = Path(env_lock).expanduser()
+            lock_targets.append(env_path / canonical.name if env_path.is_dir() else env_path)
         else:
-            lock_targets = [Path(tempfile.gettempdir()) / f"rebot-b601-{self.cfg.can_channel}.lock"]
+            lock_targets.append(canonical)
+        for raw_path in self.cfg.lock_paths:
+            candidate = Path(raw_path).expanduser()
+            if candidate.resolve() not in {p.resolve() for p in lock_targets}:
+                lock_targets.append(candidate)
         stack = ExitStack()
         for path in lock_targets:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -514,7 +519,7 @@ class RealB601Hardware:
         self._command_phys = target_phys_deg.copy()
 
     def _run_external_homing_script(self, *, phase: str) -> dict[str, Any]:
-        """Delegate homing to the station's proven cosmos_policy_client startup_home module."""
+        """Delegate homing to the configured external startup_home module."""
         client_dir = Path(str(self.cfg.shutdown.homing_client_dir)).expanduser().resolve()
         if any(signal.getitimer(signal.ITIMER_REAL)):
             raise SafetyError("Unexpected outer ITIMER_REAL active before external homing")
@@ -596,7 +601,7 @@ class RealB601Hardware:
                 robot._emergency_disable_requested = prev_emerg
 
     def _run_home_sequence(self, *, release_gripper: bool, phase: str) -> tuple[bool, bool]:
-        """Release clamped gripper, then run external reset_b601/cosmos_policy_client or native homing."""
+        """Release clamped gripper, then run configured external startup_home.py or native homing."""
         released = False
         with protect_shutdown_cleanup(
             reraise_keyboard_interrupt=(phase == "startup"),
@@ -758,7 +763,10 @@ class RealB601Hardware:
         self.cleared_startup_fault_motors = list(clear_res["cleared_motor_ids"])
         if self.cleared_startup_fault_motors:
             self.preflight_latched_faults = {}
-            self._last_snapshot = self._poll_snapshot()
+        snap = self._poll_snapshot()
+        self._last_snapshot = snap
+        if not self.thermal.startup_allowed(snap.motor_temperature_c, snap.can_motor_temperature_c):
+            raise SafetyError(f"Startup temperature >= {self.cfg.thermal.startup_max_c} C")
         self._ever_enabled = True
         self._enable_without_zero_gate()
         self._enabled = True
@@ -767,8 +775,6 @@ class RealB601Hardware:
         try:
             snap = self._poll_snapshot()
             self._last_snapshot = snap
-            if not self.thermal.startup_allowed(snap.motor_temperature_c, snap.can_motor_temperature_c):
-                raise SafetyError(f"Startup temperature >= {self.cfg.thermal.startup_max_c} C")
             arm_ok = all(abs(snap.physical_deg[i]) <= self.cfg.shutdown.startup_arm_zero_tol_deg for i in range(6))
             grip_ok = abs(snap.physical_deg[6]) <= self.cfg.shutdown.startup_gripper_zero_tol_deg
             if not (arm_ok and grip_ok):

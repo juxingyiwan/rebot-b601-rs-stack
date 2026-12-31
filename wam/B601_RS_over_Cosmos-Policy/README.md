@@ -3,7 +3,7 @@
 # B601-RS × Cosmos Policy
 
 > [!NOTE]
-> **Status**: Available — Base Direct Policy patch, server overlay, hardened real-robot client, sanitized configs & 49 offline test suites populated.  
+> **Status**: Available — Base Direct Policy patch, server overlay, hardened real-robot client, sanitized configs & 39 pytest suites (50 `.py` files) populated.<br>
 > Upstream baseline: [`NVlabs/cosmos-policy`](https://github.com/NVlabs/cosmos-policy) (`18a2accadf4e7a3531e56754102af5a24d2316da`)
 
 Base Direct Policy real-robot adaptation of Cosmos-Predict2-2B on the encoder-zeroed **Seeed ReBot B601-RS** (6-DoF arm + 1-DoF gripper, 7-D action; non-B601 experimental modules excluded). Real-robot demonstrations represent qualitative deployment verification using direct policy inference without test-time search or MPC (systematic *k*/*N* benchmark pending):
@@ -65,7 +65,7 @@ wam/B601_RS_over_Cosmos-Policy/
 │   └── tasks/*.example.json   # Drawer, bowl & pen task binding templates
 ├── scripts/
 │   └── install_overlay.sh     # Idempotent apply / --check / --revert installer
-└── tests/                     # 49 pure-B601 unit test files (283 passed, 2 skipped in lab env)
+└── tests/                     # 50 .py files: 39 pytest suites, 1 re-export, 8 loop scripts (283 passed, 2 skipped in lab env)
 ```
 
 > [!WARNING]

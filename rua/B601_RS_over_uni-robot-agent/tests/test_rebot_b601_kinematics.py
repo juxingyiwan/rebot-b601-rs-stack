@@ -141,6 +141,27 @@ class RebotB601KinematicsTest(unittest.TestCase):
         diff = np.linalg.norm(kin_tcp.fk(np.zeros(6))[:3, 3] - self.kin.fk(np.zeros(6))[:3, 3])
         self.assertAlmostEqual(float(diff), 0.05, places=6)
 
+        # Laterally extended pose may start inside +X <= 0.47 m yet swing past safe_x during Stage 1 pan->0.
+        lateral = [70.0, 90.0, 90.0, 0.0, 0.0, 0.0]
+        x_lat_start = float(self.kin.fk_flange(physical_deg_to_urdf_rad(lateral))[0, 3])
+        self.assertLessEqual(x_lat_start, 0.47)
+        x_lat_stage1_end = float(self.kin.fk_flange(physical_deg_to_urdf_rad([0.0, 90.0, 90.0, 0.0, 0.0, 0.0]))[0, 3])
+        self.assertGreater(x_lat_stage1_end, 0.47)
+        wps_lat = self.kin.plan_front_retreat(lateral, forward_limit_m=0.50, clearance_m=0.03)
+        self.assertGreater(len(wps_lat), 0)
+        end_lat = wps_lat[-1]
+        self.assertLess(float(end_lat[1]), 90.0)
+        self.assertLess(float(end_lat[2]), 90.0)
+        x_lat_end = float(self.kin.fk_flange(physical_deg_to_urdf_rad(end_lat))[0, 3])
+        self.assertLessEqual(x_lat_end, 0.47 + 1e-6)
+        s1_end = end_lat.copy()
+        s1_end[[0, 3, 4, 5]] = 0.0
+        s1_peak = max(
+            float(self.kin.fk_flange(physical_deg_to_urdf_rad(end_lat + (s1_end - end_lat) * (k / 20.0)))[0, 3])
+            for k in range(21)
+        )
+        self.assertLessEqual(s1_peak, 0.47 + 1e-6)
+
         # Unsolvable forward retreat must raise ValueError instead of appending out-of-bounds waypoints.
         with self.assertRaises(ValueError):
             self.kin.plan_front_retreat([0.0, 90.0, 90.0, 0.0, 0.0, 0.0], forward_limit_m=0.01, clearance_m=0.05)

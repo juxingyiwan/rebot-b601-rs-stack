@@ -280,6 +280,7 @@ class FakeB601Hardware:
         *,
         release_gripper: bool = True,
         close_gripper: bool = False,
+        preserve_gripper: bool = False,
         phase: str = "return_home",
     ) -> MotionReceipt:
         with self._lock:
@@ -306,7 +307,7 @@ class FakeB601Hardware:
             if close_gripper:
                 self.position[6] = 0.0
                 self.command[6] = 0.0
-            elif release_gripper and grip_before < self.cfg.shutdown.gripper_clamped_threshold_deg:
+            elif not preserve_gripper and release_gripper and grip_before < self.cfg.shutdown.gripper_clamped_threshold_deg:
                 rel = opening_to_gripper_deg(self.cfg.shutdown.release_opening)
                 self.position[6] = rel
                 self.command[6] = rel

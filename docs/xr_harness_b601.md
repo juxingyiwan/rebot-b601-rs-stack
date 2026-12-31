@@ -51,7 +51,7 @@ When a device advertises `environment.state.semantics.snapshot_read == True`, `x
 
 ## 4. Verification & Real-Robot Demo
 
-- **Offline suite**: **17** hardware-free unit tests (`tests/test_adapter.py` + `tests/test_platform_patch.py`) covering quaternion roundtrips, startup fault whitelisting (incl. residual `flags=0, fault=2`), read-only `--probe` write rejection, gRPC `Describe`/`Read`/`finalize`, `stop()`, safe `return_home()`, `front_home` / gripper stall fail-closed guards, `server.py` watchdog shutdown, and atomic snapshot routing.
+- **Offline suite**: **18** hardware-free unit tests (`tests/test_adapter.py` + `tests/test_platform_patch.py`) covering quaternion roundtrips, startup fault whitelisting (incl. residual `flags=0, fault=2`), read-only `--probe` write rejection, gRPC `Describe`/`Read`/`finalize`, `stop()`, safe `return_home()` (`hold` vs. `close`), worker-thread `homing_deadline`, `front_home` / gripper stall fail-closed guards, `server.py` watchdog shutdown, and atomic snapshot routing.
 - **Real-robot composite benchmark** (Direct `clean`, *"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."*): **10/10** (*n*=10), mean **13.5 min** (546 s model / 261 s tool), **3.21M** tok/run (96.2% cache hit). Evaluated using the same frontier VLM backbone and reasoning configuration as uni-robot-agent, with XR-Harness additionally calling a local SAM3 visual segmentation service — **-35% tokens**, -41% model time, -30% wall time, and -20% requests.
 
 <table width="100%">

@@ -43,7 +43,7 @@ fi
 collect_files() {
   local base="$1"
   if [ -d "$base" ]; then
-    (cd "$base" && find . -type f ! -name '.gitkeep' | sed 's|^\./||' | sort)
+    (cd "$base" && find . -type f ! -name '.gitkeep' ! -name '*.pyc' ! -path '*/__pycache__/*' | sed 's|^\./||' | sort)
   fi
 }
 

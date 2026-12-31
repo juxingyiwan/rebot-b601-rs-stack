@@ -46,18 +46,18 @@ flowchart LR
 
 ## 3. Verification Status & Batch Reconciliation
 
-Both uni-robot-agent and XR-Harness were evaluated with the **same frontier VLM backbone and reasoning configuration** (model identifier redacted); XR-Harness additionally invokes a local SAM3 visual segmentation service.
+Both uni-robot-agent and XR-Harness were evaluated with the **same frontier VLM backbone and reasoning configuration**; XR-Harness additionally invokes a local SAM3 visual segmentation service.
 
-### Direct `clean` Evaluation (**10/10**, *n*=10) & Paired Timing/Token Profiling Sample
+### Direct `clean` Evaluation (**10/10**, *n*=10) & Paired *n*=3 Timing/Token Profiling Batch
 
-Task: *"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."*
+Task: *"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."* Overall completion is **10/10** (*n*=10); the 3-row table below reports the paired *n*=3 timing/token profiling batch (72.0 reqs/run vs. 57.7 reqs/run in XR-Harness):
 
 | Run | Wall Time | Turns / Steps | Notes |
 | --- | :---: | :---: | --- |
 | **Run 1** | 16.00 min (959.7 s) | 9 turns / 288 steps | Zero-fault completion · `verified_mode0` |
 | **Run 2** | 20.85 min (1251.0 s) | 9 turns / 301 steps | Timelapse clip below (19:26 active clip) · `verified_mode0` |
 | **Run 3** | 20.70 min (1241.8 s) | 10 turns / 315 steps | Zero-fault completion · `verified_mode0` |
-| **Mean** | **19.2 min** (1150.8 s) | 929 s model / 207 s tool / ~15 s overhead | **10/10** overall · **4.93M** tok/run (97.7% cache hit) |
+| **Mean (*n*=3 prof.)** | **19.2 min** (1150.8 s) | 929 s model / 207 s tool / ~15 s overhead | **4.93M** tok/run · 72.0 reqs/run (97.7% cache hit) |
 
 ### Verification Suites & Additional Batches
 
@@ -68,7 +68,7 @@ Task: *"Unscrew the light bulb without letting it drop and place it inside the b
 | B601 integration, kinematics, safety & hybrid tests | **32/32 OK** (full lab suite incl. Cosmos homing via `B601_HOMING_CLIENT_DIR`, 0 skipped) |
 | Standalone `walloss05` Actor backend tests | **5/5 OK** (0.687 s) |
 | CLI `--validate-config` (`clean`, `clean_hybrid`, `hybrid`, `--vla-review`) | All valid |
-| Dec 24 earlier verification runs (Direct `clean`) | 18:50 daylight (1183.5 s) and 23:26 indoor (1451.6 s) full runs (separate earlier batch, not pooled into Dec 31 mean) |
+| Earlier verification batch (Direct `clean`, Dec 24) | 18:50 daylight active clip (1183.5 s wall) and 23:26 indoor active clip (1451.6 s wall) full runs — separate earlier batch, not pooled into the paired *n*=3 profiling mean |
 | Prior 20-min session-budget timeout safety test | 1233.3 s auto-homed cleanly with zero hardware damage; budget raised to 30 min |
 | Hybrid `clean_hybrid` + local Wall-OSS-0.5 Actor | 15.3 s live integration smoke test (3 `actor_sessions`, clean `operator_signal` homing & `verified_mode0`); end-to-end hybrid task evaluation pending |
 

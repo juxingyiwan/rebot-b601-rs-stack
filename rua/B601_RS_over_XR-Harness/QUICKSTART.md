@@ -2,7 +2,7 @@
 
 # B601-RS × `XR-Harness` — QUICKSTART
 
-> **Status**: Ready (self-contained RAP v3 adapter, runtime snapshot patch, sanitized templates & `17` offline tests).  
+> **Status**: Ready (self-contained RAP v3 adapter, runtime snapshot patch, sanitized templates & `18` offline tests).<br>
 > **Hardware prerequisites** (real-robot only): `lerobot_robot_seeed_b601` (`MIT`), `motorbridge`, and SocketCAN `1 Mbps` (`can0`) — see [`data/README.md`](../../data/README.md#0-hardware-driver-prerequisites).
 
 ## 1. Load Config & Clone Pinned Upstream
@@ -19,6 +19,9 @@ git -C "$XR_HARNESS_REPO" checkout "$XR_HARNESS_UPSTREAM_COMMIT"
 ## 2. Install & Verify Overlay
 
 ```bash
+# Optional: set XR_PLATFORM_PY to XR-Harness's platform venv python before install_overlay.sh
+# to install the lazy MetaPathFinder atomic snapshot hook (.pth).
+export XR_PLATFORM_PY="${XR_PLATFORM_PY:-}"
 bash scripts/install_overlay.sh
 bash scripts/install_overlay.sh --check
 # Revert later if needed:

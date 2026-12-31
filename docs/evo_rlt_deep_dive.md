@@ -53,15 +53,15 @@ flowchart TB
   <tr>
     <td width="33.3%" align="center">
       <img src="../assets/evo_rlt/cube2box_rl_token_training.png" width="100%" alt="RL-Token training progression">
-      <br><sub><b>Training Progression</b> · 60k steps</sub>
+      <br><sub><b>Training Progression</b> · 0–1 epoch BS/LR sweep</sub>
     </td>
     <td width="33.3%" align="center">
       <img src="../assets/evo_rlt/cube2box_rl_token_evaluation.png" width="100%" alt="RL-Token in-training-set diagnostic">
-      <br><sub><b>In-Training-Set Diagnostic</b> · no holdout</sub>
+      <br><sub><b>In-Training Diagnostic</b> · 100–400 step (overlapping bars)</sub>
     </td>
     <td width="33.3%" align="center">
       <img src="../assets/evo_rlt/cube2box_rlt_encoder_30k_60k_loss.png" width="100%" alt="RL-Token 30k vs 60k encoder loss">
-      <br><sub><b>Encoder Loss</b> · 30k vs. 60k</sub>
+      <br><sub><b>Encoder Loss</b> · 30k vs. 60k (early spikes ~4k / ~10–12k)</sub>
     </td>
   </tr>
 </table>

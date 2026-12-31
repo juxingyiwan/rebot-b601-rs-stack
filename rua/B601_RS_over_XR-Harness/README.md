@@ -3,7 +3,7 @@
 # B601-RS × XR-Harness
 
 > [!NOTE]
-> **Status**: Available — sanitized RAP v3 adapter, runtime platform patch, config templates & 17 offline tests populated.  
+> **Status**: Available — sanitized RAP v3 adapter, runtime platform patch, config templates & 18 offline tests populated.<br>
 > Upstream baseline: [`X-Square-Robot/xr-harness`](https://github.com/X-Square-Robot/xr-harness) (`4156958d06ce5a6acf6c74662d5933430df7d534`, MIT, **0** on-disk upstream edits)
 
 Single-process decoupled RAP v3 gRPC Robot-Use Agent (RUA) integration for the encoder-zeroed **Seeed ReBot B601-RS** (6-DoF arm + 1-DoF gripper, 7-D action):
@@ -48,7 +48,7 @@ rua/B601_RS_over_XR-Harness/
 │   └── calibration/follower1/             # 7-axis calibration template
 ├── scripts/install_overlay.sh             # Apply / --check / --revert installer
 └── tests/
-    ├── test_adapter.py                    # 12 adapter, gRPC, watchdog & homing unit tests
+    ├── test_adapter.py                    # 13 adapter, gRPC, watchdog & homing unit tests
     └── test_platform_patch.py             # 5 atomic snapshot routing unit tests
 ```
 

@@ -9,7 +9,10 @@ from evo_rlt.adapters.lerobot.rebot.joints import JOINTS
 
 
 def test_real_configs_are_identical_for_ranges_temperature_and_torque():
-    from lerobot_robot_seeed_b601 import SeeedB601RSFollowerConfig
+    lerobot_b601 = pytest.importorskip('lerobot_robot_seeed_b601')
+    SeeedB601RSFollowerConfig = lerobot_b601.SeeedB601RSFollowerConfig
+    if not (m.PROJECT_ROOT / 'configs/hardware/dual_rebot_identity.json').is_file():
+        pytest.skip('Lab-local dual_rebot_identity.json not present in public overlay checkout')
     p=m.load();configs=[]
     for role in ('follower','leader'):
         a=registered_arm.registration(role)

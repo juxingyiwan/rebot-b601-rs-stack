@@ -543,34 +543,54 @@ class B601Kinematics:
         if arm_start.shape != (6,) or not np.isfinite(arm_start).all():
             raise ValueError("Expected 6 finite arm motor degrees")
 
+        def _stage1_peak_x(arm_deg: np.ndarray) -> float:
+            stage1_end = arm_deg.copy()
+            for j in (0, 3, 4, 5):
+                stage1_end[j] = 0.0
+            peak = float(self.fk_flange(physical_deg_to_urdf_rad(arm_deg))[0, 3])
+            for step in range(1, 21):
+                probe = arm_deg + (stage1_end - arm_deg) * (step / 20.0)
+                x_probe = float(self.fk_flange(physical_deg_to_urdf_rad(probe))[0, 3])
+                if x_probe > peak:
+                    peak = x_probe
+            return peak
+
         safe_x = forward_limit_m - clearance_m
         x_start = float(self.fk_flange(physical_deg_to_urdf_rad(arm_start))[0, 3])
-        if x_start <= safe_x:
+        if x_start <= safe_x and _stage1_peak_x(arm_start) <= safe_x:
             return ()
 
-        target = np.zeros(6, dtype=np.float64)
-        total_span = float(np.max(np.abs(arm_start - target)))
+        # Retract non-pan joints toward zero while holding shoulder_pan fixed so a
+        # laterally extended arm folds inward before Stage 1 sweeps pan toward 0.
+        total_span = float(np.max(np.abs(arm_start[1:] if x_start <= safe_x else arm_start)))
         samples = max(2, math.ceil(total_span / max(step_deg, 0.5)))
         waypoints: list[np.ndarray] = []
         best_x = x_start
         for idx in range(1, samples + 1):
             frac = idx / samples
-            cand = arm_start * (1.0 - frac)
+            cand = arm_start.copy()
+            cand[1:] = arm_start[1:] * (1.0 - frac)
             x_cur = float(self.fk_flange(physical_deg_to_urdf_rad(cand))[0, 3])
-            if x_cur > best_x + 0.005:
-                folded = arm_start.copy()
-                folded[[3, 4, 5]] = arm_start[[3, 4, 5]] * (1.0 - frac)
-                x_folded = float(self.fk_flange(physical_deg_to_urdf_rad(folded))[0, 3])
-                if x_folded <= best_x + 0.005:
-                    cand, x_cur = folded, x_folded
+            if x_cur > max(best_x, safe_x) + 0.005:
+                if x_start > safe_x:
+                    folded = arm_start.copy()
+                    folded[[3, 4, 5]] = arm_start[[3, 4, 5]] * (1.0 - frac)
+                    x_folded = float(self.fk_flange(physical_deg_to_urdf_rad(folded))[0, 3])
+                    if x_folded <= best_x + 0.005:
+                        cand, x_cur = folded, x_folded
+                    else:
+                        raise ValueError(
+                            f"Cannot plan inward front retreat without increasing +X excursion "
+                            f"(best={best_x:.4f}m, cand={x_cur:.4f}m, folded={x_folded:.4f}m)"
+                        )
                 else:
                     raise ValueError(
-                        f"Cannot plan inward front retreat without increasing +X excursion "
-                        f"(best={best_x:.4f}m, cand={x_cur:.4f}m, folded={x_folded:.4f}m)"
+                        f"Cannot plan inward front retreat without exceeding +X bound "
+                        f"(safe={safe_x:.4f}m, cand={x_cur:.4f}m)"
                     )
             best_x = min(best_x, x_cur)
             waypoints.append(cand)
-            if x_cur <= safe_x:
+            if x_cur <= safe_x and _stage1_peak_x(cand) <= safe_x:
                 return tuple(waypoints)
         raise ValueError(
             f"Front retreat did not reach safe +X bound {safe_x:.4f}m (final={best_x:.4f}m)"

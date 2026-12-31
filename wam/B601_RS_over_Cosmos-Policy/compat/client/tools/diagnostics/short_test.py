@@ -6,6 +6,7 @@ sys.path.insert(0,str(PROJECT_ROOT))
 import argparse
 from runtime_config import load_profile
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 import json
 import fcntl
 import os
@@ -34,10 +35,17 @@ def main():
     from session_lock import resolve_can_lock_path
     can_lock_path = resolve_can_lock_path()
     can_lock_path.parent.mkdir(parents=True, exist_ok=True)
-    control_lock = (PROJECT_ROOT/"control.lock").open("a")
-    fcntl.flock(control_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    can_lock = can_lock_path.open("a")
-    fcntl.flock(can_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    lock_stack = ExitStack()
+    try:
+        control_lock = lock_stack.enter_context((PROJECT_ROOT/"control.lock").open("a"))
+        fcntl.flock(control_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        lock_stack.callback(fcntl.flock, control_lock, fcntl.LOCK_UN)
+        can_lock = lock_stack.enter_context(can_lock_path.open("a"))
+        fcntl.flock(can_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        lock_stack.callback(fcntl.flock, can_lock, fcntl.LOCK_UN)
+    except BaseException:
+        lock_stack.close()
+        raise
     (output/"process.pid").write_text(str(os.getpid()))
     hardware, monitor, executor = None, None, None
     enabled = []
@@ -169,8 +177,7 @@ def main():
         if hardware is not None:
             hardware.close()
         log.close()
-        fcntl.flock(control_lock, fcntl.LOCK_UN)
-        control_lock.close()
+        lock_stack.close()
         report["motor_cleanup"] = cleanup
         report["queries"] = queries
         report["command_count"] = len(records)

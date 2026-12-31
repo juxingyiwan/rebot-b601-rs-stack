@@ -2,7 +2,6 @@ import sys
 from pathlib import Path
 PROJECT_ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(PROJECT_ROOT))
-(PROJECT_ROOT/'test-results').mkdir(exist_ok=True)
 """PTY lifecycle tests with fake motors/cameras and delayed inference only."""
 import json
 import os
@@ -104,6 +103,7 @@ def lines(path):
 
 
 def run(case):
+    (PROJECT_ROOT/'test-results').mkdir(exist_ok=True)
     output=PROJECT_ROOT/'test-results'/('simulation_'+case+'_'+str(time.time_ns()))
     master,slave=pty.openpty()
     process=subprocess.Popen([sys.executable,'-u',__file__,'child',case,str(output)],stdin=slave,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
@@ -202,6 +202,7 @@ def run(case):
 if __name__=='__main__':
     if len(sys.argv)>1 and sys.argv[1]=='child':child(sys.argv[2],sys.argv[3])
     else:
+        (PROJECT_ROOT/'test-results').mkdir(exist_ok=True)
         results=[]
         cases=sys.argv[1:] or ('async_fast','pause_pending','label_pending_failure','stop_file','timeout','serial_slow','async_slow','expired_prefetch','unmatched_prefetch')
         for case in cases:

@@ -4,6 +4,7 @@ PROJECT_ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(PROJECT_ROOT))
 """Supervised controller check: wrist_roll +2 motor degrees and return."""
 import argparse
+from contextlib import ExitStack
 import fcntl
 import json
 import os
@@ -29,10 +30,17 @@ def main():
     from session_lock import resolve_can_lock_path
     can_lock_path=resolve_can_lock_path()
     can_lock_path.parent.mkdir(parents=True,exist_ok=True)
-    lock=(PROJECT_ROOT/'control.lock').open('a')
-    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-    can_lock=can_lock_path.open('a')
-    fcntl.flock(can_lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    lock_stack=ExitStack()
+    try:
+        lock=lock_stack.enter_context((PROJECT_ROOT/'control.lock').open('a'))
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        lock_stack.callback(fcntl.flock,lock,fcntl.LOCK_UN)
+        can_lock=lock_stack.enter_context(can_lock_path.open('a'))
+        fcntl.flock(can_lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        lock_stack.callback(fcntl.flock,can_lock,fcntl.LOCK_UN)
+    except BaseException:
+        lock_stack.close()
+        raise
     (out/'process.pid').write_text(str(os.getpid()))
     h=monitor=None;enabled=[];rows=[]
     result={'completed':False,'kind':'driver_only_wrist_roll_jog','model_used':False,'target_delta_deg':2.,'max_command_speed_deg_s':2.}
@@ -109,7 +117,7 @@ def main():
                 except Exception:pass
         if monitor:monitor.close()
         if h:h.close()
-        stream.close();fcntl.flock(lock,fcntl.LOCK_UN);lock.close()
+        stream.close();lock_stack.close()
         result['cleanup']=cleanup;result['recorded_commands']=len(rows)
         (out/'report.json').write_text(json.dumps(result,indent=2))
         print(json.dumps(result),flush=True)

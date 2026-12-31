@@ -17,7 +17,7 @@ export EVO_RLT_UPSTREAM_COMMIT="${EVO_RLT_UPSTREAM_COMMIT:-43ae17afc9a4eeac9d844
 # Unified Python environment (Python 3.12 + conda-forge ffmpeg>=7,<8)
 export CONDA_ROOT="${CONDA_ROOT:-$(conda info --base 2>/dev/null || true)}"
 export ENV_NAME="${ENV_NAME:-evo-rlt}"
-if [ -n "${CONDA_ROOT}" ]; then
+if [ -n "${CONDA_ROOT}" ] && [ -x "$CONDA_ROOT/envs/$ENV_NAME/bin/python" ]; then
   export PY_EVO_RLT="${PY_EVO_RLT:-$CONDA_ROOT/envs/$ENV_NAME/bin/python}"
 else
   export PY_EVO_RLT="${PY_EVO_RLT:-$(command -v python3 || command -v python)}"

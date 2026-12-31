@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security & Physical Robot Safety Advisory
+    url: https://github.com/juxingyiwan/rebot-b601-rs-stack/security/advisories
+    about: Report unexpected motor enable, homing/thermal regressions, or credential leaks privately.
+  - name: Contributing & Repository Contract
+    url: https://github.com/juxingyiwan/rebot-b601-rs-stack/blob/main/CONTRIBUTING.md
+    about: Review patch/overlay rules and all 6 CI checks before opening a PR.

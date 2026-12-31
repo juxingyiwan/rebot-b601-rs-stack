@@ -20,7 +20,7 @@ Unified layout, packaging, safety, and hygiene contract for the **ReBot B601-RS 
 
 ## 2. Naming & Package Tiers
 
-Algorithm adaptation packages use **`B601_RS_over_<Target>/`**. Every directory falls into one of three tiers:
+Algorithm adaptation packages use `B601_RS_over_<Target>/`. Every directory falls into one of three tiers:
 
 | Tier | Required Files / Directories | Example |
 | --- | --- | --- |
@@ -31,15 +31,15 @@ Algorithm adaptation packages use **`B601_RS_over_<Target>/`**. Every directory 
 ## 3. Upstream Isolation & Patching Rules
 
 1. **Never edit upstream repos in place**: clone pinned upstream commits into `<package>/native/` (gitignored).
-2. **All upstream deltas live in `patches/`**: maintain `<upstream>.patch` and a per-file table in `patches/PATCH_MANIFEST.md`.
-3. **New code lives in `overlay/` and `compat/`**: `scripts/install_overlay.sh` must support default apply, `--check`, and `--revert`.
+2. **All upstream deltas live in** `patches/`: maintain `<upstream>.patch` and a per-file table in `patches/PATCH_MANIFEST.md`.
+3. **New code lives in** `overlay/` and `compat/`: `scripts/install_overlay.sh` must support default apply, `--check`, and `--revert`.
 4. **Single config entry**: every Full Reproduction Package centralizes environment variables in `config.sh` using `${VAR:-default}` syntax with zero hardcoded user paths or host addresses.
 5. **Sanitized templates only**: commit `*.example.json` / `*.example.toml` in `configs/`; exclude model weights, datasets, `.whl`, `.mp4`, logs, and runtime dumps.
 
 ## 4. Language Policy
 
 - Root entry points maintain **bilingual parity**: `README.md` (English) and `README.zh-CN.md` (Chinese).
-- Sub-packages maintain **one authoritative technical `README.md`** plus a command-only `QUICKSTART.md` to avoid drift across duplicate translations.
+- Sub-packages maintain **one authoritative technical** `README.md` plus a command-only `QUICKSTART.md` to avoid drift across duplicate translations.
 
 ## 5. Real-Robot Safety Redlines
 
@@ -54,11 +54,11 @@ Run before every commit:
 python scripts/audit_repo.py
 ```
 
-Enforces: structural contract compliance (this spec), zero references to deprecated layouts, zero sensitive strings/private IPs/internal relays/private repos, zero broken relative Markdown links/images, valid Python syntax across all `.py` files, and `<= 10 MB` file size limit.
+Enforces: structural contract compliance (this spec), zero references to deprecated layouts, zero sensitive strings/private IPs/internal relays/private repos/literal temp paths, zero broken relative Markdown links/images, valid Python syntax and conservative AST undefined-name checks across all `.py` files, and `<= 10 MB` file size limit.
 
 ## 7. Licensing & Attribution Policy
 
-- **Original code, tools, scripts, configs & docs** (`overlay/`, `compat/`, `tools/`, `scripts/`, `configs/`, `docs/`): licensed under **`Apache-2.0`** ([LICENSE](LICENSE)).
+- **Original code, tools, scripts, configs & docs** (`overlay/`, `compat/`, `tools/`, `scripts/`, `configs/`, `docs/`): licensed under **Apache-2.0** ([LICENSE](LICENSE)).
 - **Upstream patches** (`patches/*.patch`): remain compatible with each respective upstream baseline (`Apache-2.0` or `MIT`).
 - **External hardware specs & pretrained weights**: hardware references (`Seeed-Projects/reBot-DevArm`, `CERN-OHL-W-2.0`) are cited strictly as external interfaces; pretrained model weights and datasets are not redistributed and follow their original licenses.
 - **Per-baseline table**: keep exact upstream commits, license identifiers, and attribution boundaries synchronized in [NOTICE.md](NOTICE.md).

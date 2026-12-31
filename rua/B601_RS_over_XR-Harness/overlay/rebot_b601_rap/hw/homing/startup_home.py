@@ -7,8 +7,8 @@ from .zero_servo import ZERO_PRECISION_DEG
 from .front_home import FORWARD_LIMIT_M, CLEARANCE_M, MAX_SPEED_DEG_S, MAX_ACCEL_DEG_S2
 
 
-def home_before_policy(robot, monitor, event, result, *, gripper_speed_deg_s=60., publish=None, phase='startup'):
-    logging.getLogger("native_homing").setLevel(logging.INFO)
+def home_before_policy(robot, monitor, event, result, *, gripper_speed_deg_s=60., publish=None, phase='startup', preserve_gripper=False):
+    logging.getLogger(NativeHome.__module__).setLevel(logging.INFO)
     home = NativeHome(robot, monitor, event, gripper_speed_deg_s=gripper_speed_deg_s, publish=publish)
     result.update(requested=True, method='forward_checked_home_then_native_finish',
                   home_forward_limit_m=FORWARD_LIMIT_M, home_forward_clearance_m=CLEARANCE_M,
@@ -38,8 +38,8 @@ def home_before_policy(robot, monitor, event, result, *, gripper_speed_deg_s=60.
     started = time.monotonic()
     try:
         robot._b601_home_phase = phase
-        measured = home._home(home.control, phase=phase)
-        result.update(after_physical=measured, ok=True, zero_verified=True,
+        measured = home._home(home.control, phase=phase, preserve_gripper=preserve_gripper)
+        result.update(after_physical=measured, ok=True, zero_verified=(not preserve_gripper),
                       completed_monotonic=time.monotonic())
         result['zero_refinement'] = home._last_zero_refinement
         return np.asarray(measured, dtype=float)

@@ -2,7 +2,7 @@
 import argparse
 from runtime_config import validate_execution_horizon, SMOOTHING_DEFAULTS, add_smoothing_arguments, validate_smoothing_options, load_profile, parse_bool, validate_display_options, validate_startup_options
 from collections import deque
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from concurrent.futures import ThreadPoolExecutor
 import fcntl
 import hashlib
@@ -85,8 +85,17 @@ def main():
     from session_lock import resolve_can_lock_path
     can_lock_path=resolve_can_lock_path()
     can_lock_path.parent.mkdir(parents=True,exist_ok=True)
-    lock=(root/'control.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-    can_lock=can_lock_path.open('a');fcntl.flock(can_lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    lock_stack=ExitStack()
+    try:
+        lock=lock_stack.enter_context((root/'control.lock').open('a'))
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        lock_stack.callback(fcntl.flock,lock,fcntl.LOCK_UN)
+        can_lock=lock_stack.enter_context(can_lock_path.open('a'))
+        fcntl.flock(can_lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        lock_stack.callback(fcntl.flock,can_lock,fcntl.LOCK_UN)
+    except BaseException:
+        lock_stack.close()
+        raise
     (out/'process.pid').write_text(str(os.getpid()))
     from demo_protocol import PROTOCOL, snapshot_environment, finalize_demo
     metadata=dict(demo_protocol=PROTOCOL,checkpoint_step=load_profile()['checkpoint_step'],robot_init=validate_robot_init(vars(args)),save_wam_video=args.save_wam_video,wam_denoising_steps=args.wam_denoising_steps,wam_video_fps=args.wam_video_fps,model_sha256=MODEL_SHA,adapter_version=ADAPTER_VERSION,task=TASK,duration_limit_s=args.duration,
@@ -687,7 +696,7 @@ def main():
             if demo and demo['status']=='invalid':
                 report['outcome']='fault';report['errors'].append('Demo media validation failed; see demo.json')
         (out/'report.json').write_text(json.dumps(report,indent=2))
-        fcntl.flock(lock,fcntl.LOCK_UN);lock.close()
+        lock_stack.close()
         shutdown_console(json.dumps(report,ensure_ascii=False))
         for sig,handler in previous_signals.items():signal.signal(sig,handler)
         if report['outcome']=='fault':raise SystemExit(1)

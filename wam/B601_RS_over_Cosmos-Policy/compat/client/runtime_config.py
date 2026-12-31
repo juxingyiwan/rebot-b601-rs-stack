@@ -120,7 +120,7 @@ def _is_loopback_http_endpoint(endpoint):
         return False
 
 
-def load_profile(path=None, *, require_model=True):
+def load_profile(path=None, *, require_model=True, endpoint_override=None):
     source = Path(path or os.environ.get('B601_CLIENT_CONFIG') or _default_config_path())
     config = json.loads(source.read_text())
     if 'extends' in config:
@@ -131,6 +131,8 @@ def load_profile(path=None, *, require_model=True):
         if 'extends' in shared:
             raise ValueError('Nested profile inheritance is not supported')
         config = {**shared, **config}
+    if endpoint_override:
+        config['endpoint'] = endpoint_override
     expected = {'schema_version':1, 'denoising_steps':5,
                 'compress_requests':True, 'disable_action_filters':False}
     for name, value in expected.items():

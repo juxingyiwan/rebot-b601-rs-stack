@@ -1,0 +1,37 @@
+{
+  "schema": "evo-rlt.dual-rebot-identity.v1",
+  "roles": {
+    "follower": {
+      "interface": "can0",
+      "usb_path": "pci-<FOLLOWER_USB_BUS_PATH>",
+      "host_id": 253,
+      "bitrate": 1000000,
+      "calibration_survey": "<FOLLOWER_CALIBRATION_SURVEY_JSON>",
+      "motor_identities": {
+        "1": "<MOTOR_1_UID_16HEX>",
+        "2": "<MOTOR_2_UID_16HEX>",
+        "3": "<MOTOR_3_UID_16HEX>",
+        "4": "<MOTOR_4_UID_16HEX>",
+        "5": "<MOTOR_5_UID_16HEX>",
+        "6": "<MOTOR_6_UID_16HEX>",
+        "7": "<MOTOR_7_UID_16HEX>"
+      }
+    },
+    "leader": {
+      "interface": "can1",
+      "usb_path": "pci-<LEADER_USB_BUS_PATH>",
+      "host_id": 253,
+      "bitrate": 1000000,
+      "calibration_survey": "<LEADER_CALIBRATION_SURVEY_JSON>",
+      "motor_identities": {
+        "1": "<MOTOR_1_UID_16HEX>",
+        "2": "<MOTOR_2_UID_16HEX>",
+        "3": "<MOTOR_3_UID_16HEX>",
+        "4": "<MOTOR_4_UID_16HEX>",
+        "5": "<MOTOR_5_UID_16HEX>",
+        "6": "<MOTOR_6_UID_16HEX>",
+        "7": "<MOTOR_7_UID_16HEX>"
+      }
+    }
+  }
+}

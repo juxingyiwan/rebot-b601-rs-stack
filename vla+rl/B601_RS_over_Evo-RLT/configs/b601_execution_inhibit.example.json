@@ -1,0 +1,8 @@
+{
+  "inhibited": true,
+  "reason": "Template default: complete site inspection and commissioning before enabling motion.",
+  "native_home_maintenance_allowed": false,
+  "native_position_probe_allowed": false,
+  "native_compensation_probe_allowed": false,
+  "externally_supported_teleop_allowed": false
+}

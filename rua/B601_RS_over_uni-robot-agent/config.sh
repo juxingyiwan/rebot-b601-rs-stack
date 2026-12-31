@@ -18,11 +18,14 @@ export RUA_UPSTREAM_COMMIT="${RUA_UPSTREAM_COMMIT:-96c72ba9dc6f840deac8ff5cba001
 export CONDA_ROOT="${CONDA_ROOT:-$(conda info --base 2>/dev/null || true)}"
 export ENV_B601_NAME="${ENV_B601_NAME:-uni-robot-b601}"
 export ENV_ACTOR_NAME="${ENV_ACTOR_NAME:-uni-robot-walloss05}"
-if [ -n "${CONDA_ROOT}" ]; then
+if [ -n "${CONDA_ROOT}" ] && [ -x "$CONDA_ROOT/envs/$ENV_B601_NAME/bin/python" ]; then
   export PY_B601="${PY_B601:-$CONDA_ROOT/envs/$ENV_B601_NAME/bin/python}"
-  export PY_ACTOR="${PY_ACTOR:-$CONDA_ROOT/envs/$ENV_ACTOR_NAME/bin/python}"
 else
   export PY_B601="${PY_B601:-$(command -v python3 || command -v python)}"
+fi
+if [ -n "${CONDA_ROOT}" ] && [ -x "$CONDA_ROOT/envs/$ENV_ACTOR_NAME/bin/python" ]; then
+  export PY_ACTOR="${PY_ACTOR:-$CONDA_ROOT/envs/$ENV_ACTOR_NAME/bin/python}"
+else
   export PY_ACTOR="${PY_ACTOR:-$(command -v python3 || command -v python)}"
 fi
 

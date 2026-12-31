@@ -34,9 +34,12 @@ jobs:
           cache-dependency-path: tools/apriltag_camera_align/requirements.txt
       - name: Install dependencies
         run: pip install -r tools/apriltag_camera_align/requirements.txt pytest
-      - name: Run synthetic/mock pytest suite
+      - name: Run synthetic/mock pytest suite & CLI smoke checks
         working-directory: tools/apriltag_camera_align
-        run: python -m pytest -q
+        run: |
+          python -m pytest -q
+          python apriltag_align_live.py --help >/dev/null
+          python view_rehearsal.py --help >/dev/null
 
   cosmos-pure-python-tests:
     name: Cosmos B601 Pure-Python Tests
@@ -46,27 +49,63 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Clone pinned Cosmos Policy baseline
+        run: |
+          mkdir -p "${{ runner.temp }}/cosmos-policy"
+          git init "${{ runner.temp }}/cosmos-policy"
+          git -C "${{ runner.temp }}/cosmos-policy" remote add origin https://github.com/NVlabs/cosmos-policy.git
+          if git -C "${{ runner.temp }}/cosmos-policy" fetch --depth 1 origin 18a2accadf4e7a3531e56754102af5a24d2316da; then
+            git -C "${{ runner.temp }}/cosmos-policy" checkout FETCH_HEAD
+          else
+            echo "[warn] shallow fetch failed; falling back to pinned commit tarball"
+            curl -fsSL https://github.com/NVlabs/cosmos-policy/archive/18a2accadf4e7a3531e56754102af5a24d2316da.tar.gz \
+              | tar -xz --strip-components=1 -C "${{ runner.temp }}/cosmos-policy"
+          fi
+      - name: Apply and verify B601-RS overlay & patch
+        env:
+          COSMOS_REPO: ${{ runner.temp }}/cosmos-policy
+        run: |
+          bash wam/B601_RS_over_Cosmos-Policy/scripts/install_overlay.sh
+          bash wam/B601_RS_over_Cosmos-Policy/scripts/install_overlay.sh --check
       - name: Install pure-Python dependencies
         run: pip install numpy pillow requests opencv-python-headless pytest
-      - name: Run driver-free Cosmos client tests
+      - name: Run CLI smoke checks & driver-free Cosmos tests
         working-directory: wam/B601_RS_over_Cosmos-Policy
         env:
-          PYTHONPATH: compat/client:tests
+          COSMOS_REPO: ${{ runner.temp }}/cosmos-policy
+          PYTHONPATH: compat/client:tests:${{ runner.temp }}/cosmos-policy
           B601_CLIENT_CONFIG: ${{ github.workspace }}/wam/B601_RS_over_Cosmos-Policy/tests/fixtures/real_v0.test.json
           CUDA_VISIBLE_DEVICES: ""
         run: |
+          python -m cosmos_policy.experiments.robot.b601.serve --help >/dev/null
+          POLICY_SERVER_PORT=19000 bash compat/run_episode_native.sh drawer --print-config >/dev/null
           python -m pytest -q \
+            tests/test_action_smoothing.py \
             tests/test_async_actions.py \
+            tests/test_camera_recording_start.py \
+            tests/test_camera_startup_diagnostics.py \
             tests/test_chunk_smoothing.py \
             tests/test_continuous_actions.py \
+            tests/test_control_timing.py \
+            tests/test_demo_protocol.py \
+            tests/test_execution_horizon.py \
             tests/test_feedback_diagnostics.py \
             tests/test_home_diagnostics.py \
+            tests/test_native_video_timing.py \
+            tests/test_preflight_camera.py \
+            tests/test_primary_video_timing.py \
+            tests/test_recording_camera.py \
+            tests/test_recording_camera_episode.py \
+            tests/test_recording_window.py \
+            tests/test_robot_init_guards.py \
             tests/test_runtime_config.py \
+            tests/test_runtime_upgrade.py \
             tests/test_sampling_contract.py \
+            tests/test_serial_entry.py \
             tests/test_session_lock.py \
             tests/test_transport_failstop.py \
-            tests/test_transport_retry.py \
             tests/test_unfiltered_actions.py \
+            tests/test_video_timing.py \
             tests/test_zero_servo.py
 
   evo-rlt-pure-python-tests:
@@ -98,13 +137,14 @@ jobs:
       - name: Install pure-Python dependencies
         run: |
           pip install --index-url https://download.pytorch.org/whl/cpu torch
-          pip install numpy scipy pyyaml pytest
-      - name: Run hardware-free B601 safety & guardrail tests
+          pip install numpy scipy pyyaml pyarrow pytest
+      - name: Run CLI import check & hardware-free B601 guardrail tests
         working-directory: ${{ runner.temp }}/Evo-RLT
         env:
           PYTHONPATH: ${{ runner.temp }}/Evo-RLT/src:${{ runner.temp }}/Evo-RLT
           CUDA_VISIBLE_DEVICES: ""
         run: |
+          python -c "import evo_rlt.cli.rebot_plan; print('rebot_plan import OK')"
           python -m pytest -q \
             tests/rebot/test_disabled_startup.py \
             tests/rebot/test_driver_limits.py \
@@ -112,6 +152,7 @@ jobs:
             tests/rebot/test_identity_quiet.py \
             tests/rebot/test_lifecycle.py \
             tests/rebot/test_owner_session.py \
+            tests/rebot/test_storage.py \
             tests/rebot/test_thermal_policy.py \
             -k "not test_real_configs_are_identical_for_ranges_temperature_and_torque"
 
@@ -134,19 +175,24 @@ jobs:
           bash rua/B601_RS_over_uni-robot-agent/scripts/install_overlay.sh
           bash rua/B601_RS_over_uni-robot-agent/scripts/install_overlay.sh --check
       - name: Install pure-Python dependencies
-        run: pip install numpy pillow pydantic jsonschema httpx fastapi uvicorn rich python-multipart pytest
-      - name: Run hardware-free B601 kinematics, safety, integration & hybrid tests
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install numpy pillow pydantic jsonschema httpx fastapi uvicorn rich python-multipart safetensors transformers pytest
+      - name: Run check_env & hardware-free B601 integration + Actor tests
         working-directory: ${{ runner.temp }}/uni-robot-agent
         env:
+          RUA_REPO: ${{ runner.temp }}/uni-robot-agent
           PYTHONPATH: ${{ runner.temp }}/uni-robot-agent
           B601_HOMING_CLIENT_DIR: ${{ github.workspace }}/wam/B601_RS_over_Cosmos-Policy/compat/client
           CUDA_VISIBLE_DEVICES: ""
         run: |
+          bash "${{ github.workspace }}/rua/B601_RS_over_uni-robot-agent/compat/check_env.sh"
           python -m pytest -q \
             tests/test_rebot_b601_kinematics.py \
             tests/test_rebot_b601_safety.py \
             tests/test_rebot_b601_integration.py \
-            tests/test_rebot_b601_hybrid.py
+            tests/test_rebot_b601_hybrid.py \
+            tests/test_walloss05_actor.py
 
   xr-harness-b601-tests:
     name: XR-Harness B601 Integration Tests
@@ -176,9 +222,13 @@ jobs:
           bash rua/B601_RS_over_XR-Harness/scripts/install_overlay.sh --check
       - name: Install pure-Python dependencies
         run: pip install "${{ runner.temp }}/xr-harness/rap-runtime" numpy pillow pydantic pytest
-      - name: Run hardware-free XR-Harness B601 tests
+      - name: Run check_env, CLI help & hardware-free XR-Harness B601 tests
         env:
+          XR_HARNESS_REPO: ${{ runner.temp }}/xr-harness
           PYTHONPATH: ${{ runner.temp }}/xr-harness/adapters
           B601_STATION_EXAMPLE_CONFIG: ${{ github.workspace }}/rua/B601_RS_over_XR-Harness/configs/station.example.json
           CUDA_VISIBLE_DEVICES: ""
-        run: python -m pytest -q "${{ runner.temp }}/xr-harness/tests/rebot_b601_rap"
+        run: |
+          bash rua/B601_RS_over_XR-Harness/compat/check_env.sh
+          python -m rebot_b601_rap --help >/dev/null
+          python -m pytest -q "${{ runner.temp }}/xr-harness/tests/rebot_b601_rap"

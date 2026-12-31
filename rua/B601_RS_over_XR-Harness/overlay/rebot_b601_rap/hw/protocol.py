@@ -82,6 +82,7 @@ class B601HardwareProtocol(Protocol):
         *,
         release_gripper: bool = True,
         close_gripper: bool = False,
+        preserve_gripper: bool = False,
         phase: str = "return_home",
     ) -> MotionReceipt: ...
 

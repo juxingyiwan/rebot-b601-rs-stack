@@ -423,7 +423,7 @@ def make_follower(config, event=None, *, lock_owned=False, startup_reason='start
                 raise RuntimeError('Managed B601 requires socketcan/can0 or an explicitly registered arm')
             life = self.sft_home
             if not lock_owned:
-                lease = control_locks()
+                lease = control_locks(channel=self.config.port)
                 lease.__enter__()
                 life.lease = lease
             try:

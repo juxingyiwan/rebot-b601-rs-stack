@@ -547,7 +547,7 @@ def _configure_robstride_without_zero_gate(robot: Any) -> None:
     Upstream `bus.enable_all()` rejects startup inside `libmotor_abi.so` whenever
     motor 7 (`gripper`) is outside +-5 deg before `home_follower_to_zero()` runs.
     Per-motor `motor.enable()` has no zero-position gate; pairing it with an
-    in-place MIT hold matches `cube2box` / `reset_b601` startup safety.
+    in-place MIT hold matches B601 startup safety.
     """
     bus = getattr(robot, "bus", None)
     motors = getattr(robot, "motors", {}) or {}
@@ -1158,7 +1158,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _try_delegate_external_reset_home(rest: list[str]) -> int | None:
-    """Delegate standard follower1@can0 homing to existing reset_b601.sh when installed."""
+    """Delegate standard follower1@can0 homing to optional B601_EXTERNAL_RESET_SH when installed."""
     if _EXTERNAL_RESET_B601_SH is None or not _EXTERNAL_RESET_B601_SH.is_file():
         return None
 

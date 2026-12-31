@@ -26,7 +26,7 @@ def check_temperatures(temperatures):
     """Fail closed at >= 65 C, non-finite, or RobStride uint16 wraparound readings."""
     for name, raw in temperatures.items():
         value = float(raw)
-        if not math.isfinite(value) or value >= TEMPERATURE_LIMIT_C:
+        if not math.isfinite(value) or value < -30.0 or value >= TEMPERATURE_LIMIT_C:
             raise MotorFeedbackError(f'{name}: motor temperature {value}°C')
 
 

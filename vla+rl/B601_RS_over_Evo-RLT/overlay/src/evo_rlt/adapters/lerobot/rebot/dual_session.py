@@ -6,6 +6,7 @@ opt-in via a factory; this module does not register a live experiment entry.
 """
 from __future__ import annotations
 
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 import json
 import logging
@@ -292,8 +293,12 @@ class DualArmSession:
         self.started = True
         try:
             self.output_dir.mkdir(parents=True, exist_ok=False)
-            self.lease = control_locks(self.project)
-            handles = self.lease.__enter__()
+            channels = sorted({spec.interface for spec in self.owners}) or ['can0']
+            lease_stack = ExitStack()
+            handles = []
+            for ch in channels:
+                handles.extend(lease_stack.enter_context(control_locks(self.project, channel=ch)))
+            self.lease = lease_stack
             self.previous_signals = {sig: signal.signal(sig, self.request_stop) for sig in SIGNALS}
             for spec in self.owners:
                 parent, child = self.context.Pipe()

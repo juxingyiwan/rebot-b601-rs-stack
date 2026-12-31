@@ -36,7 +36,7 @@ HOST="<HOST>" PORT="<PORT>" ./start.sh
 - `with_reference.png`：包含当前网页画面中的青色固定参考框和橙色检测／跟踪框。
 - `raw.png`：同一帧的纯原图，不含任何程序绘制内容。
 
-两张图片均为原始分辨率的无损 PNG，保存于本机 `tools/apriltag_camera_align/data/snapshots/snapshot_<时间戳>_<随机后缀>/`。网页提供分别下载与 ZIP 打包下载，目录内同时保留采集时间、帧号和当时参考信息的 `metadata.json`。每次保存新建目录，不覆盖以前的图片。
+两张图片均为原始分辨率的无损 PNG，保存于本机 `tools/apriltag_camera_align/data/snapshots/snapshot_<timestamp>_<rand>/`。网页提供分别下载与 ZIP 打包下载，目录内同时保留采集时间、帧号和当时参考信息的 `metadata.json`。每次保存新建目录，不覆盖以前的图片。
 
 **保存图像不会建立、更新或载入基准，也不会触发基准备份。** 识别不全、没有检测到码时也可以保存；若尚无已载入参考，叠加图只包含当前可用的显示内容，并明确提示未载入参考框。暂停、画面过期和手动框定期间不能保存。该操作不会自行打开摄像头，查看下载也不占用相机。
 

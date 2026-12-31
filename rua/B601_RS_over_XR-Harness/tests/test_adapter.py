@@ -37,7 +37,7 @@ def _write_temp_station_config(root: Path) -> str:
         "motor_identities": {str(i): f"fake-motor-{i}" for i in range(1, 8)},
         "calibration_dir": "./calibration/follower1",
         "calibration_sha256": None,
-        "lock_paths": [str(root / "rebot-can0.lock")],
+        "lock_paths": [str(root / "rebot-b601-can0.lock")],
         "task": "Unscrew the light bulb without letting it drop and place it inside the black rectangular box.",
         "task_id": "screw-bulb",
         "policy_frame_mode": "hardware_native_zero",
@@ -430,8 +430,66 @@ class DecoupledB601AdapterTests(unittest.TestCase):
             )
             self.assertEqual(res["completion"], "target_reached")
             self.assertEqual(res["feedback"][ARM_INSTANCE]["diagnostics"]["method"], "forward_checked_safe_home")
+
+            # preview_joints via adapter.plan([move_joints]) must handle tuple limits_deg
+            p_joint = adapter.plan(
+                [{"instance_id": ARM_INSTANCE, "capability": "move_joints", "action": {"positions": [0.0, 0.2, 0.4, 0.0, 0.0, 0.0], "gripper": 0.3}}]
+            )
+            self.assertTrue(p_joint["ok"])
+            p_bad_grip = adapter.plan(
+                [{"instance_id": ARM_INSTANCE, "capability": "move_joints", "action": {"positions": [0.0] * 6, "gripper": 1.5}}]
+            )
+            self.assertFalse(p_bad_grip["ok"])
+            self.assertEqual(p_bad_grip["reason"], "gripper_out_of_limits")
+
+            # return_home(gripper_completion="hold") must preserve clamped gripper instead of releasing
+            adapter.execute(
+                [{"instance_id": GRIPPER_INSTANCE, "capability": "move_joints", "action": {"positions": [0.08]}}],
+                ActionContext("clamp-1"),
+            )
+            held_before = backend.hardware.read_state().physical_deg[6]
+            adapter.execute(
+                [{"instance_id": ARM_INSTANCE, "capability": "return_home", "action": {"gripper_completion": "hold"}}],
+                ActionContext("home-hold"),
+            )
+            self.assertAlmostEqual(backend.hardware.read_state().physical_deg[6], held_before, places=3)
+
+            # return_home(gripper_completion="close") must close gripper to 0 deg
+            adapter.execute(
+                [{"instance_id": GRIPPER_INSTANCE, "capability": "move_joints", "action": {"positions": [0.50]}}],
+                ActionContext("open-1"),
+            )
+            adapter.execute(
+                [{"instance_id": ARM_INSTANCE, "capability": "return_home", "action": {"gripper_completion": "close"}}],
+                ActionContext("home-close"),
+            )
+            self.assertAlmostEqual(backend.hardware.read_state().physical_deg[6], 0.0, places=3)
         finally:
             backend.close()
+
+    def test_homing_deadline_runs_on_worker_thread(self) -> None:
+        import threading
+        from rebot_b601_rap.hw.homing.native_homing import HomingTimeout, _check_cooperative_deadline, homing_deadline
+        from rebot_b601_rap.hw.safety import homing_deadline as safety_deadline
+
+        errors: list[BaseException] = []
+
+        def _worker() -> None:
+            try:
+                with safety_deadline(1.0):
+                    pass
+                with homing_deadline(1.0):
+                    _check_cooperative_deadline()
+                with homing_deadline(-0.1):
+                    _check_cooperative_deadline()
+            except BaseException as exc:
+                errors.append(exc)
+
+        t = threading.Thread(target=_worker)
+        t.start()
+        t.join(timeout=2.0)
+        self.assertEqual(len(errors), 1)
+        self.assertIsInstance(errors[0], HomingTimeout)
 
     def test_residual_fault2_clears_without_crash(self) -> None:
         from rebot_b601_rap.hw.identity import clear_disabled_startup_faults

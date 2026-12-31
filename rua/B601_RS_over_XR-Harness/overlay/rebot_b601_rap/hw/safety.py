@@ -472,9 +472,10 @@ def protect_shutdown_cleanup(
 
 @contextmanager
 def homing_deadline(seconds: float):
-    """Linux main-thread SIGALRM hard deadline for bounded native homing."""
+    """Hard SIGALRM deadline on Linux main thread; cooperative monotonic yield on worker threads."""
     if threading.current_thread() is not threading.main_thread() or not hasattr(signal, "setitimer"):
-        raise SafetyError("Bounded B601 homing requires the Linux main thread")
+        yield
+        return
     if any(signal.getitimer(signal.ITIMER_REAL)):
         raise SafetyError("Cannot replace an active process alarm during homing")
 

@@ -37,15 +37,31 @@ class HomingTimeout(BaseException):
     """Bypass driver Exception handlers; the adapter still disables in finally."""
 
 
+_DEADLINE_LOCAL = threading.local()
+
+
+def _check_cooperative_deadline():
+    deadline = getattr(_DEADLINE_LOCAL, "deadline", None)
+    if deadline is not None and time.monotonic() >= deadline:
+        raise HomingTimeout("Native homing exceeded cooperative deadline")
+
+
 @contextmanager
 def homing_deadline(seconds):
-    # A thread timeout cannot stop a worker that still owns the CAN connection.
-    # Keep native homing in the motor owner thread and interrupt its Python I/O.
-    # An uninterruptible kernel/extension hang still requires hardware protection.
+    # Hard SIGALRM deadline on the Linux main thread; cooperative monotonic
+    # deadline on gRPC worker threads so return_home() remains bounded without
+    # crashing with "signal only works in main thread".
     if threading.current_thread() is not threading.main_thread() or not hasattr(
         signal, "setitimer"
     ):
-        raise HardwareError("Bounded B601 homing requires the Linux main thread")
+        prev = getattr(_DEADLINE_LOCAL, "deadline", None)
+        cand = time.monotonic() + float(seconds)
+        _DEADLINE_LOCAL.deadline = cand if prev is None else min(prev, cand)
+        try:
+            yield
+        finally:
+            _DEADLINE_LOCAL.deadline = prev
+        return
     if any(signal.getitimer(signal.ITIMER_REAL)):
         raise HardwareError("Cannot replace an active process alarm during homing")
 
@@ -128,28 +144,30 @@ class NativeHome:
         except Exception:
             pass  # Telemetry failures must not interrupt motor cleanup.
 
-    def _home(self, control, *, phase="startup"):
+    def _home(self, control, *, phase="startup", preserve_gripper=False):
         """Use the existing calibrated zero for both startup and shutdown."""
         self._event(f"{phase}_home_started")
         self._last_home_feedback = None
         self._last_zero_refinement = None
         self._home_progress_state = dict(phase=phase, stage="native_arm", emitted=None)
         try:
-            self._native_home()
-            self._home_progress_state.update(stage="gripper_close", emitted=None)
-            with homing_deadline(self.shutdown_cfg.home_timeout_s):
-                measured, _ = self._home_feedback(refresh=True)
-                start = float(np.clip(measured[6], *self.limits[6]))
-                frames = max(1, math.ceil(abs(start) / control.startup_gripper_speed_deg_s * 30))
-                for i in range(1, frames + 1):
-                    self._home_feedback(refresh=True)
-                    target = np.zeros(7)
-                    target[6] = start * (1 - i / frames)
-                    # Public send() stays closed to policy commands during cleanup.
-                    self._send(target / self.directions)
-                    time.sleep(1 / 30)
-                self._home_progress_state.update(stage="verify_zero", emitted=None)
-                measured = self._wait_home(control, phase=phase)
+            measured = self._native_home()
+            if not preserve_gripper:
+                self._home_progress_state.update(stage="gripper_close", emitted=None)
+                with homing_deadline(self.shutdown_cfg.home_timeout_s):
+                    measured, _ = self._home_feedback(refresh=True)
+                    start = float(np.clip(measured[6], *self.limits[6]))
+                    frames = max(1, math.ceil(abs(start) / control.startup_gripper_speed_deg_s * 30))
+                    for i in range(1, frames + 1):
+                        _check_cooperative_deadline()
+                        self._home_feedback(refresh=True)
+                        target = np.zeros(7)
+                        target[6] = start * (1 - i / frames)
+                        # Public send() stays closed to policy commands during cleanup.
+                        self._send(target / self.directions)
+                        time.sleep(1 / 30)
+                    self._home_progress_state.update(stage="verify_zero", emitted=None)
+                    measured = self._wait_home(control, phase=phase)
         except BaseException as exc:
             diagnostic = dict(
                 phase=phase,
@@ -224,6 +242,7 @@ class NativeHome:
         precision = max(min(control.settle_gripper_deg, ZERO_PRECISION_DEG), GRIPPER_TOLERANCE_DEG)
         stable_since = None
         while True:
+            _check_cooperative_deadline()
             measured, _ = self._home_feedback(refresh=True)
             now = time.monotonic()
             arm_error = float(np.max(np.abs(measured[:6])))
@@ -313,6 +332,7 @@ class NativeHome:
                     raise HardwareError(f"Native home did not complete: {errors}")
                 stable_since = None
                 while True:
+                    _check_cooperative_deadline()
                     measured, _ = self.feedback.refresh()
                     self._home_feedback()
                     now = time.monotonic()

@@ -15,9 +15,24 @@ import requests
 from wire import JOINTS, encode_request, validate_response
 from request_lifecycle import bounded_call, QueryCancelled, REQUEST_TIMEOUT_SECONDS, CONNECT_TIMEOUT_SECONDS
 
-PROFILE = load_profile()
-MODEL_SHA = PROFILE['model_sha256']
-TASK = PROFILE['task']
+_PROFILE = None
+
+
+def _get_profile():
+    global _PROFILE
+    if _PROFILE is None:
+        _PROFILE = load_profile()
+    return _PROFILE
+
+
+def __getattr__(name):
+    if name == "PROFILE":
+        return _get_profile()
+    if name == "MODEL_SHA":
+        return _get_profile()["model_sha256"]
+    if name == "TASK":
+        return _get_profile()["task"]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 ADAPTER_VERSION = os.environ.get('B601_ADAPTER_VERSION', 'base')
 TOP = os.environ.get("B601_TOP_CAMERA", "")
 WRIST = os.environ.get("B601_WRIST_CAMERA", "")
@@ -94,8 +109,10 @@ def query(endpoint, observation, captured_at, *, resize_transport=True):
     request_id = uuid.uuid4().hex
     started = time.monotonic()
     steps=getattr(_transport,'steps',5)
+    task = globals()["TASK"] if "TASK" in globals() else _get_profile()["task"]
+    model_sha = globals()["MODEL_SHA"] if "MODEL_SHA" in globals() else _get_profile()["model_sha256"]
     body = encode_request(transport_observation(observation) if resize_transport else observation,
-                          request_id, captured_at, task=TASK, steps=steps)
+                          request_id, captured_at, task=task, steps=steps)
     body['adapter_version'] = ADAPTER_VERSION
     if getattr(_transport,'return_wam',False):
         body.update(return_wam=True,wam_steps=_transport.wam_steps)
@@ -105,7 +122,7 @@ def query(endpoint, observation, captured_at, *, resize_transport=True):
         payload=gzip.compress(payload,compresslevel=1,mtime=0);headers['Content-Encoding']='gzip'
     prepared=time.monotonic()
     result,attempts = post_once(endpoint,payload,headers,request_id)
-    actions = validate_response(result, request_id, MODEL_SHA, ADAPTER_VERSION)
+    actions = validate_response(result, request_id, model_sha, ADAPTER_VERSION)
     if (steps!=5 or 'denoising_steps' in result) and result.get('denoising_steps')!=steps:
         raise ValueError('Response denoising step count does not match the request')
     if body.get('return_wam'):
@@ -201,8 +218,11 @@ class ReadOnlyHardware:
 
 
 def main():
+    profile = _get_profile()
+    model_sha = globals()["MODEL_SHA"] if "MODEL_SHA" in globals() else profile["model_sha256"]
+    task = globals()["TASK"] if "TASK" in globals() else profile["task"]
     parser = argparse.ArgumentParser()
-    parser.add_argument("--endpoint", default=load_profile()['endpoint'])
+    parser.add_argument("--endpoint", default=profile['endpoint'])
     parser.add_argument("--mode", choices=("replay", "observe"), required=True)
     parser.add_argument("--reference")
     parser.add_argument("--output", required=True)
@@ -213,9 +233,9 @@ def main():
     health = requests.get(args.endpoint+"/health", timeout=5)
     health.raise_for_status()
     meta = health.json()
-    if meta["model_sha256"] != MODEL_SHA or meta.get('adapter_version', 'base') != ADAPTER_VERSION or meta.get('task') != TASK:
+    if meta["model_sha256"] != model_sha or meta.get('adapter_version', 'base') != ADAPTER_VERSION or meta.get('task') != task:
         raise RuntimeError("Wrong deployed model")
-    configure_transport(persistent=True, compress=PROFILE['compress_requests'], steps=PROFILE['denoising_steps'])
+    configure_transport(persistent=True, compress=profile['compress_requests'], steps=profile['denoising_steps'])
     (output/"server.json").write_text(json.dumps(meta, indent=2))
     reports = []
     hardware = ReadOnlyHardware() if args.mode == "observe" else None

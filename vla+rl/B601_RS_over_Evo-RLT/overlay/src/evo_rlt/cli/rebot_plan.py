@@ -105,9 +105,9 @@ def recording_plan(args, root):
                 gravity_scale_source='hardware_zero_model_control_bound_hands_off_run',
                 calibration_run=manual.get('calibration_run'),gravity_feedforward_fades=True)
             if manual.get('dual_handoff_verified') is not True:
-                logging.getLogger(__name__).warning('Ignoring dual_handoff_verified=False')
+                blockers.append('Manual profile dual_handoff_verified must be true')
             if manual.get('gripper_workflow_verified') is not True:
-                logging.getLogger(__name__).warning('Ignoring gripper_workflow_verified=False')
+                blockers.append('Manual profile gripper_workflow_verified must be true')
             try:
                 qualified=qualify(manual,root=root)
                 manual_controller['qualified_calibration']=qualified
@@ -120,15 +120,15 @@ def recording_plan(args, root):
                 target_source='capture_on_entry_follow_motion_capture_after_quiet' if profile.pose_hold.enabled else 'fresh_measured_pose',
                 gravity_feedforward_fades=False,pose_hold=profile.pose_hold.summary())
         if not manual.get('commissioned'):
-            logging.getLogger(__name__).warning('Ignoring manual commissioned=False')
+            blockers.append('Manual profile commissioned must be true')
         if manual.get('native_total_torque_bound_verified') is not True:
-            logging.getLogger(__name__).warning('Ignoring native_total_torque_bound_verified!=True')
+            blockers.append('Manual profile native_total_torque_bound_verified must be true')
     if args.start_with_teleop and manual is None:
         raise ValueError('start-with-teleop requires a registered manual profile')
     from evo_rlt.adapters.lerobot.rebot.access import execution_status
     status=execution_status()
     if status.get('inhibited'):
-        logging.getLogger(__name__).warning('Ignoring hardware runtime inhibit marker: %s', status.get('reason', 'inspection required'))
+        blockers.append('Hardware execution inhibited: ' + str(status.get('reason', 'inspection required')))
     native=importlib.util.find_spec('lerobot_robot_seeed_b601') is not None
     if not native:blockers.append('Native B601 hardware plugin is absent in this environment')
     if native and manual is not None:

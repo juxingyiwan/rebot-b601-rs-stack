@@ -11,21 +11,22 @@ Reproducible real-robot ML requires strict control over coordinate frames, homin
 | Manipulator | Encoder-zeroed Seeed ReBot B601-RS (6-DoF arm + 1-DoF gripper, 7-D action), SocketCAN `can0` @ 1 Mbps |
 | Teleop / Leader Arm | USB-serial ReBot 102 (`<SERIAL_PORT>`) for data collection, or isomorphic RS leader (`can1` @ 1 Mbps) for dual-CAN HIL |
 | Joint Scale Convention | `q_phys = q_lerobot_cmd * [1, 1, -1, -1, -1, 1, 6]` |
-| Shared `elbow_flex` Lower Limit | -1° in Evo-RLT (`configs/rebot_driver_limits.json`); -2° in uni-robot-agent and XR-Harness (`config.py`) |
+| Shared `elbow_flex` Lower Limit | `-1°` in Evo-RLT (`configs/rebot_driver_limits.json`); `-2°` in uni-robot-agent and XR-Harness (`config.py`) — `shoulder_lift` and `gripper` are `-1°` across all three |
 | Default MIT Arm Gains (`DEFAULT_MIT_KP`) | pan 60, lift 120, elbow 120, wflex 60, wyaw 40, wroll 40 (`DEFAULT_MIT_KD`: 3 / 10 / 10 / 5 / 4 / 4) |
-| Unified CAN Lock | `B601_CAN_LOCK_PATH` env var (default `<tempdir>/rebot-b601-<channel>.lock`) across all 4 hardware packages |
+| Unified CAN Lock | `B601_CAN_LOCK_PATH` env var (default `<tempdir>/rebot-b601-<channel>.lock`; per-channel derived for dual-CAN `can1` or directory) across all 4 hardware packages |
+| Enabled Session Budget (`max_enabled_duration_s`) | `900.0 s` code default in uni-robot-agent & XR-Harness `config.py` (overridable per station JSON, e.g., `1800.0 s` / `3600.0 s`) |
 | Forward Homing Bounds | `front_home.FORWARD_LIMIT_M = 0.5 m`, `CLEARANCE_M = 0.03 m` (fail-closed; no outward native fallback) |
-| Gripper Zero Precision | `ZERO_PRECISION_DEG = 3.0°`, `MAX_REFINEMENT_S = 10.0 s` (stall inhibits home and raises `HardwareError` / `SafetyError`) |
+| Gripper Zero Precision | `ZERO_PRECISION_DEG = 3.0°`, `MAX_REFINEMENT_S = 10.0 s` (stall inhibits home and raises `HardwareError` / `SafetyError` across Evo-RLT, uni-robot-agent, and XR-Harness) |
 | Cameras | Dual/triple USB V4L2, 640×480 @ 30 FPS, MJPG (`front`/`top` fixed, `side`/`wrist` wrist-mounted, optional `front_low`; `sequential` capture for 3-cam uni-robot-agent / XR-Harness) |
-| Safe Shutdown | Gripper release (if clamped) → `front_home` + native homing (fault-hold on failure, never drop mid-air) → reverse-order disable → `verified_mode0` readback |
+| Safe Shutdown | Gripper release (if clamped; preserved on XR-Harness `return_home(gripper_completion="hold")`) → `front_home` + native homing (fault-hold on failure, never drop mid-air) → reverse-order disable → `verified_mode0` readback |
 
-### Thermal Envelope (Workload-Tiered)
+### Thermal Envelope & Authorization Matrix (Workload-Tiered)
 
-| Package / Workload | Auto-Home | Hard Disable | Emergency / Sentinel Policy |
+| Package / Workload | Auto-Home | Hard Disable | Emergency / Sentinel & Auth Policy |
 | --- | :---: | :---: | --- |
-| **uni-robot-agent · XR-Harness** (interactive Robot-Use Agent (RUA)) | 115°C | 125°C | 135°C native RobStride `t_mos` emergency · filters single-frame 6533.6°C sentinel |
-| **Evo-RLT** (prolonged dual-CAN HIL) | 65°C | 70°C | Conservative cap in `configs/rebot_driver_limits.json` · filters single-frame 6533.6°C sentinel |
-| **Cosmos Policy** (short rollout client) | — | **65°C** | Strict fail-closed `MotorFeedbackError` on >= 65°C, non-finite, or 6537.6°C wraparound |
+| **uni-robot-agent · XR-Harness** (interactive RUA) | 115°C | 125°C | 135°C native RobStride `t_mos` emergency; **never drops torque mid-air** on 115/125°C (triggers auto-home / fault-hold instead); isolates persistent RobStride uint16 `-20°C` (`6533.6°C`) firmware compat readings from `>150°C` glitches · `--allow-motion --operator-authorized` |
+| **Evo-RLT** (prolonged dual-CAN HIL) | 65°C | 70°C | Conservative cap in `configs/rebot_driver_limits.json` (`disabled_startup.py` checks `< 70.0°C`, `thermal_policy.py` enforces `65.0°C` session start); isolates persistent uint16 `-20°C` (`6533.6°C`) compat readings per frame · `b601_execution_inhibit.json` + `--execute` |
+| **Cosmos Policy** (short rollout client) | — | **65°C** | Strict fail-closed `MotorFeedbackError` on `>= 65°C`, `< -30°C`, non-finite, or wraparound · `--execute --operator-authorized` (`initialize_robot.py` retains torque on attended Ctrl+C handoff) |
 
 ## 2. Dual-AprilTag Fixed-Pixel 2D View Alignment (`tools/apriltag_camera_align/`)
 

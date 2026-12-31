@@ -147,7 +147,7 @@ async def serve(args: argparse.Namespace) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Standalone RAP v3 gRPC server for ReBot B601-RS")
     parser.add_argument("--config", default=resolve_default_config())
-    parser.add_argument("--bind", default=os.environ.get("B601_RAP_BIND", "localhost:0"))
+    parser.add_argument("--bind", default=os.environ.get("B601_RAP_BIND") or "localhost:0")
     parser.add_argument("--runtime-id", default=os.environ.get("B601_RAP_RUNTIME_ID"))
     parser.add_argument("--fake", action="store_true", help="Run with pure-memory FakeHardware (no CAN/USB)")
     parser.add_argument("--operator-authorized", action="store_true", help="Confirm operator presence for physical motion")

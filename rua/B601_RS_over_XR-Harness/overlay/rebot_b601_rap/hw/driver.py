@@ -220,13 +220,18 @@ class RealB601Hardware:
         import os
         import tempfile
 
+        canonical = Path(tempfile.gettempdir()) / f"rebot-b601-{self.cfg.can_channel}.lock"
         env_lock = os.environ.get("B601_CAN_LOCK_PATH", "").strip()
+        lock_targets: list[Path] = []
         if env_lock:
-            lock_targets = [Path(env_lock).expanduser()]
-        elif self.cfg.lock_paths:
-            lock_targets = [Path(raw_path).expanduser() for raw_path in self.cfg.lock_paths]
+            env_path = Path(env_lock).expanduser()
+            lock_targets.append(env_path / canonical.name if env_path.is_dir() else env_path)
         else:
-            lock_targets = [Path(tempfile.gettempdir()) / f"rebot-b601-{self.cfg.can_channel}.lock"]
+            lock_targets.append(canonical)
+        for raw_path in self.cfg.lock_paths:
+            candidate = Path(raw_path).expanduser()
+            if candidate.resolve() not in {p.resolve() for p in lock_targets}:
+                lock_targets.append(candidate)
         stack = ExitStack()
         for path in lock_targets:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -516,7 +521,7 @@ class RealB601Hardware:
         self._command_phys = target_phys_deg.copy()
 
 
-    def _run_bundled_homing_script(self, *, phase: str) -> dict[str, Any]:
+    def _run_bundled_homing_script(self, *, phase: str, preserve_gripper: bool = False) -> dict[str, Any]:
         """Run the self-contained B601 native homing sequence (identical to station startup_home)."""
         if any(signal.getitimer(signal.ITIMER_REAL)):
             raise SafetyError("Unexpected outer ITIMER_REAL active before bundled homing")
@@ -548,6 +553,7 @@ class RealB601Hardware:
                 result,
                 gripper_speed_deg_s=self.cfg.motion.gripper_speed_deg_s,
                 phase=phase,
+                preserve_gripper=preserve_gripper,
             )
             self.last_homing_result = result
             return result
@@ -571,7 +577,7 @@ class RealB601Hardware:
             else:
                 robot._emergency_disable_requested = prev_emerg
 
-    def _run_home_sequence(self, *, release_gripper: bool, phase: str) -> tuple[bool, bool]:
+    def _run_home_sequence(self, *, release_gripper: bool, phase: str, preserve_gripper: bool = False) -> tuple[bool, bool]:
         """Release clamped gripper, then run native B601-RS anti-smash homing."""
         released = False
         with protect_shutdown_cleanup(
@@ -596,7 +602,7 @@ class RealB601Hardware:
                         released = True
                         cur = np.asarray(self._poll_snapshot().physical_deg, dtype=np.float64)
 
-                self._run_bundled_homing_script(phase=phase)
+                self._run_bundled_homing_script(phase=phase, preserve_gripper=preserve_gripper)
 
                 final_snap = self._poll_snapshot()
                 if not self._is_arm_at_zero(final_snap.physical_deg):
@@ -664,6 +670,8 @@ class RealB601Hardware:
         return np.asarray(self._poll_snapshot().physical_deg, dtype=np.float64)
 
     def _refine_gripper_zero(self) -> None:
+        from .safety import ZERO_MAX_REFINEMENT_S
+
         cur = np.asarray(self._poll_snapshot().physical_deg, dtype=np.float64)
         if not self._is_arm_at_zero(cur):
             raise SafetyError(
@@ -674,14 +682,26 @@ class RealB601Hardware:
         zero = np.zeros(7, dtype=np.float64)
         servo = ZeroGripperServo()
         self._zero_servo = servo
+        max_steps = int(round(ZERO_MAX_REFINEMENT_S * 30.0))
         try:
-            for _ in range(90):
+            for _ in range(max_steps):
                 self._send_physical(zero)
                 time.sleep(1.0 / 30.0)
                 snap = self._poll_snapshot()
                 arrival = servo.observe(snap.physical_deg[6], time.monotonic(), ZERO_PRECISION_DEG)
-                if (abs(snap.physical_deg[6]) <= ZERO_PRECISION_DEG and arrival["stationary"]) or arrival["stalled"]:
-                    break
+                if arrival["stalled"]:
+                    raise SafetyError(
+                        f"Gripper zero stalled at {snap.physical_deg[6]:.3f}deg "
+                        f"(target=0deg, no progress for {arrival['no_progress_s']:.2f}s)"
+                    )
+                if abs(snap.physical_deg[6]) <= ZERO_PRECISION_DEG and arrival["stationary"]:
+                    return
+            snap = self._poll_snapshot()
+            if abs(snap.physical_deg[6]) > ZERO_PRECISION_DEG:
+                raise SafetyError(
+                    f"Gripper zero not reached within {ZERO_MAX_REFINEMENT_S:g}s: "
+                    f"gripper={snap.physical_deg[6]:.3f}deg"
+                )
         finally:
             self._zero_servo = None
 
@@ -695,7 +715,10 @@ class RealB601Hardware:
         self.cleared_startup_fault_motors = list(clear_res["cleared_motor_ids"])
         if self.cleared_startup_fault_motors:
             self.preflight_latched_faults = {}
-            self._last_snapshot = self._poll_snapshot()
+        snap = self._poll_snapshot()
+        self._last_snapshot = snap
+        if not self.thermal.startup_allowed(snap.motor_temperature_c, snap.can_motor_temperature_c):
+            raise SafetyError(f"Startup temperature >= {self.cfg.thermal.startup_max_c} C")
         self._ever_enabled = True
         self._enable_without_zero_gate()
         self._enabled = True
@@ -704,8 +727,6 @@ class RealB601Hardware:
         try:
             snap = self._poll_snapshot()
             self._last_snapshot = snap
-            if not self.thermal.startup_allowed(snap.motor_temperature_c, snap.can_motor_temperature_c):
-                raise SafetyError(f"Startup temperature >= {self.cfg.thermal.startup_max_c} C")
             arm_ok = all(abs(snap.physical_deg[i]) <= self.cfg.shutdown.startup_arm_zero_tol_deg for i in range(6))
             grip_ok = abs(snap.physical_deg[6]) <= self.cfg.shutdown.startup_gripper_zero_tol_deg
             if not (arm_ok and grip_ok):
@@ -1061,6 +1082,7 @@ class RealB601Hardware:
         *,
         release_gripper: bool = True,
         close_gripper: bool = False,
+        preserve_gripper: bool = False,
         phase: str = "return_home",
     ) -> MotionReceipt:
         if not self._enabled or self._servo_thread is None:
@@ -1072,7 +1094,11 @@ class RealB601Hardware:
         started = time.monotonic()
         with self._lock:
             try:
-                self._run_home_sequence(release_gripper=release_gripper, phase=phase)
+                self._run_home_sequence(
+                    release_gripper=release_gripper,
+                    preserve_gripper=preserve_gripper,
+                    phase=phase,
+                )
                 if close_gripper:
                     cur = np.asarray(self._poll_snapshot().physical_deg, dtype=np.float64)
                     self._ramp_single_joint(cur, 6, 0.0, self.cfg.motion.gripper_speed_deg_s)

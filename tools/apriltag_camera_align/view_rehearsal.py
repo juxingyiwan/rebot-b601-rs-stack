@@ -204,7 +204,8 @@ def main():
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: tracker.stop.set())
     worker.start(); http.start()
-    print(f'Photo rehearsal: http://{args.host}:{args.port} | reference={identifier}', flush=True)
+    bound_port = getattr(server, 'effective_port', args.port)
+    print(f'Photo rehearsal: http://{args.host}:{bound_port} | reference={identifier}', flush=True)
     try:
         while not tracker.stop.wait(.5):
             if not worker.is_alive() or not http.is_alive():

@@ -7,15 +7,16 @@ import sys
 from types import SimpleNamespace as NS
 
 import numpy as np
-import pyarrow.parquet as pq
-import torch
 import pytest
+pq = pytest.importorskip("pyarrow.parquet")
+import torch
 
 from tests.rebot.test_session import pair, proxies, check_traces  # noqa: F401
 
 
 @pytest.mark.parametrize("mode", ['sync', 'manual', 'manual_terminal'])
 def test_dual_cli_saves_and_reopens_real_videos_actions_and_episode_labels(pair, monkeypatch, tmp_path, mode, request):
+    pytest.importorskip("lerobot.datasets.lerobot_dataset")
     from lerobot.configs.policies import PreTrainedConfig
     from lerobot.datasets.lerobot_dataset import LeRobotDataset
     from evo_rlt.adapters.lerobot.record import backend, loop, runner
@@ -108,11 +109,13 @@ def test_dual_cli_saves_and_reopens_real_videos_actions_and_episode_labels(pair,
     monkeypatch.setattr(LeRobotDatasetMetadata, '_flush_metadata_buffer', LeRobotDatasetMetadata._flush_metadata_buffer)
 
     root = Path(__file__).resolve().parents[2]
+    record_cfg = root/'configs/hardware/dual_rebot_record.json'
+    if not record_cfg.is_file():
+        pytest.skip('Lab-local dual_rebot_record.json not present in public overlay checkout')
     from evo_rlt.cli import rebot_record as cli
     project = tmp_path/'cli_project'
     (project/'configs/hardware').mkdir(parents=True)
-    (project/'configs/hardware/dual_rebot_record.json').write_bytes(
-        (root/'configs/hardware/dual_rebot_record.json').read_bytes())
+    (project/'configs/hardware/dual_rebot_record.json').write_bytes(record_cfg.read_bytes())
     from evo_rlt.cli import rebot_plan
     monkeypatch.setattr(rebot_plan,'recording_plan',lambda args,project:dict(
         policy_type='pi05',execution_blockers=[],

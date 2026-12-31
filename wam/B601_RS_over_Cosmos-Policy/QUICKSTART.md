@@ -2,7 +2,7 @@
 
 # B601-RS × Cosmos Policy — QUICKSTART
 
-> **Status**: Ready (Base Direct Policy patch, `19` overlay modules, `33` client modules, sanitized config templates & `49` offline test suites populated).  
+> **Status**: Ready (Base Direct Policy patch, `19` overlay modules, `33` client modules, sanitized config templates & `39` pytest suites / `50` `.py` files populated).<br>
 > **Hardware prerequisites** (real-robot only): `lerobot_robot_seeed_b601` (`MIT`) + SocketCAN `1 Mbps` (`can0`) — see [`data/README.md`](../../data/README.md#0-hardware-driver-prerequisites).
 
 ## 1. Load Config & Clone Pinned Upstream
@@ -61,8 +61,8 @@ export POLICY_SERVER_PORT="<POLICY_PORT>"
   --output "$OUTPUTS_DIR/serve_drawer" \
   --host "$POLICY_SERVER_HOST" --port "$POLICY_SERVER_PORT" --denoising-steps "$DENOISE_STEPS"
 
-# Client side (preview resolved config first — touches no hardware):
-bash compat/run_episode_native.sh drawer --print-config
+# Client side (preview resolved config first — touches no hardware; POLICY_SERVER_PORT overrides placeholder):
+POLICY_SERVER_PORT="$POLICY_SERVER_PORT" bash compat/run_episode_native.sh drawer --print-config
 
 # Read-only preflight (default mode of run_episode_native.sh; no torque enable):
 bash compat/run_episode_native.sh drawer --preflight

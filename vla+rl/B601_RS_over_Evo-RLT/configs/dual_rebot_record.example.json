@@ -1,0 +1,23 @@
+{
+  "schema": "evo-rlt.dual-rebot-record.v1",
+  "fps": 30,
+  "task": "<TASK_INSTRUCTION>",
+  "cameras": {
+    "front": {
+      "type": "opencv",
+      "index_or_path": "<FRONT_CAMERA_DEVICE>",
+      "width": 640,
+      "height": 480,
+      "fps": 30,
+      "fourcc": "MJPG"
+    },
+    "side": {
+      "type": "opencv",
+      "index_or_path": "<SIDE_CAMERA_DEVICE>",
+      "width": 640,
+      "height": 480,
+      "fps": 30,
+      "fourcc": "MJPG"
+    }
+  }
+}

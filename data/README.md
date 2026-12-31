@@ -26,9 +26,9 @@ sudo ip link set can0 up
 
 | Package / Workload | Auto-Home | Hard Disable | Emergency / Sentinel Policy |
 | --- | :---: | :---: | --- |
-| **uni-robot-agent · XR-Harness** (interactive Robot-Use Agent (RUA)) | 115°C | 125°C | 135°C native emergency (`startup_max_c=115.0`) · filters single-frame 6533.6°C sentinel |
-| **Evo-RLT** (prolonged dual-CAN HIL) | 65°C | 70°C | Conservative cap in `configs/rebot_driver_limits.json` · filters single-frame 6533.6°C sentinel |
-| **Cosmos Policy** (short rollout client) | — | **65°C** | Strict fail-closed `MotorFeedbackError` on >= 65°C, non-finite, or wraparound (`compat/client/feedback.py`) |
+| **uni-robot-agent · XR-Harness** (interactive RUA) | 115°C | 125°C | 135°C native emergency (`startup_max_c=115.0`); never drops torque mid-air on 115/125°C; isolates persistent uint16 `-20°C` (`6533.6°C`) firmware compat readings from `>150°C` glitches |
+| **Evo-RLT** (prolonged dual-CAN HIL) | 65°C | 70°C | Conservative cap in `configs/rebot_driver_limits.json` (`disabled_startup.py` checks `< 70.0°C`; `thermal_policy.py` enforces `65.0°C` session start); isolates persistent uint16 `-20°C` (`6533.6°C`) compat readings per frame |
+| **Cosmos Policy** (short rollout client) | — | **65°C** | Strict fail-closed `MotorFeedbackError` on `>= 65°C`, `< -30°C`, non-finite, or wraparound (`compat/client/feedback.py`) |
 
 ## 1. Hardware Interface Baseline
 

@@ -119,7 +119,7 @@ RESOLVED_JSON="$(
     --robot-init-target-tolerance-deg "$ROBOT_INIT_TARGET_TOLERANCE_DEG" \
     --robot-init-settle-timeout-s "$ROBOT_INIT_SETTLE_TIMEOUT_S" \
     "${EXTRA_ARGS[@]}" <<'PY'
-import argparse, json, sys
+import argparse, json, os, sys
 from runtime_config import (
     load_profile,
     parse_bool,
@@ -137,6 +137,7 @@ for a in raw_args:
         raise SystemExit("ERROR: --max-smoothing-time-ratio was removed")
 
 parser = argparse.ArgumentParser(add_help=False)
+parser.add_argument("--endpoint")
 parser.add_argument("--display-data", "--display_data", type=parse_bool)
 parser.add_argument("--startup-home", "--startup_home", type=parse_bool)
 parser.add_argument("--startup-gripper-speed-deg-s", "--startup_gripper_speed_deg_s", type=float)
@@ -159,7 +160,14 @@ parser.add_argument("--robot-init-target-tolerance-deg", type=float)
 parser.add_argument("--robot-init-settle-timeout-s", type=float)
 
 ns, unknown = parser.parse_known_args(raw_args)
-profile = load_profile(cfg_path, require_model=False)
+endpoint_override = ns.endpoint
+if not endpoint_override:
+    env_port = os.environ.get("POLICY_SERVER_PORT", "").strip()
+    if env_port:
+        env_host = os.environ.get("POLICY_SERVER_HOST", "localhost").strip() or "localhost"
+        host_fmt = f"[{env_host}]" if ":" in env_host and not env_host.startswith("[") else env_host
+        endpoint_override = f"http://{host_fmt}:{env_port}"
+profile = load_profile(cfg_path, require_model=False, endpoint_override=endpoint_override)
 for k, v in vars(ns).items():
     if v is not None:
         profile[k] = v

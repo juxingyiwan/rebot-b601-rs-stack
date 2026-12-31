@@ -18,11 +18,14 @@ export COSMOS_UPSTREAM_COMMIT="${COSMOS_UPSTREAM_COMMIT:-18a2accadf4e7a3531e5675
 export CONDA_ROOT="${CONDA_ROOT:-$(conda info --base 2>/dev/null || true)}"
 export ENV_SERVER_NAME="${ENV_SERVER_NAME:-cosmos-policy}"
 export ENV_CLIENT_NAME="${ENV_CLIENT_NAME:-b601_rs}"
-if [ -n "${CONDA_ROOT}" ]; then
+if [ -n "${CONDA_ROOT}" ] && [ -x "$CONDA_ROOT/envs/$ENV_SERVER_NAME/bin/python" ]; then
   export PY_SERVER="${PY_SERVER:-$CONDA_ROOT/envs/$ENV_SERVER_NAME/bin/python}"
-  export PY_CLIENT="${PY_CLIENT:-$CONDA_ROOT/envs/$ENV_CLIENT_NAME/bin/python}"
 else
   export PY_SERVER="${PY_SERVER:-$(command -v python3 || command -v python)}"
+fi
+if [ -n "${CONDA_ROOT}" ] && [ -x "$CONDA_ROOT/envs/$ENV_CLIENT_NAME/bin/python" ]; then
+  export PY_CLIENT="${PY_CLIENT:-$CONDA_ROOT/envs/$ENV_CLIENT_NAME/bin/python}"
+else
   export PY_CLIENT="${PY_CLIENT:-$(command -v python3 || command -v python)}"
 fi
 

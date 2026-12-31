@@ -612,7 +612,7 @@ class Tracker:
         self.goal = goal
         self.message = ''
         self.invalidate('PAIR_TRACKING')
-        return dict(message='两个参考框已固定在原图坐标；调相机时不要再次更新参考'+('；旧文件已按北京时间备份' if backup else ''),
+        return dict(message='两个参考框已固定在原图坐标；调相机时不要再次更新参考'+('；旧文件已按 UTC+8 备份' if backup else ''),
                     backup=backup, reference_created_at=goal['created_at'])
 
     def action(self, action, payload):
@@ -735,7 +735,7 @@ class Tracker:
                 message = ('已更新默认' if backup else '已保存默认') + kind
                 if backup:
                     stamp = datetime.fromisoformat(backup['archived_at']).strftime('%Y-%m-%d %H:%M:%S')
-                    message += '；旧参考已备份（北京时间 ' + stamp + '）'
+                    message += '；旧参考已备份（UTC+8 ' + stamp + '）'
                 return dict(message=message, backup=backup, reference_created_at=new_goal['created_at'])
             if action == 'save':
                 self.require_fresh(stable=True)

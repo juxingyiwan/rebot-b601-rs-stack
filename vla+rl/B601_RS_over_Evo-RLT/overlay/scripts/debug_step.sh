@@ -76,7 +76,8 @@ meta = {
 (Path(log_dir) / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 PY
 
-FIFO_PATH="$(mktemp -u "${TMPDIR:-/tmp}/evo_rlt_dbg.XXXXXX")"
+FIFO_DIR="$(mktemp -d -t evo_rlt_dbg.XXXXXX)"
+FIFO_PATH="$FIFO_DIR/stream.fifo"
 mkfifo "$FIFO_PATH"
 TEE_PID=""
 FINALIZED=0
@@ -92,7 +93,7 @@ finalize() {
     wait "$TEE_PID" 2>/dev/null || true
     TEE_PID=""
   fi
-  rm -f "$FIFO_PATH"
+  rm -rf "$FIFO_DIR"
   printf '%s\n' "$rc" > "$LOG_DIR/exit_code"
   local end_iso end_epoch
   end_iso="$("$PY_BIN" -c 'from datetime import datetime, timezone; print(datetime.now(timezone.utc).astimezone().isoformat())')"

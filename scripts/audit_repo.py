@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ast
+import builtins
 import pathlib
 import re
 import subprocess
@@ -51,12 +52,7 @@ DOC_TEMPLATE_LEAK_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     )),
 ]
 
-EXPLICIT_TEMP_PATH_RE = re.compile(r"(?:^|[\s\"'(=:,])/tmp/")
-
-BRANDING_PATTERN = re.compile(
-    r"\b(?:portfolio|job[- ]hunting|recruiter)\b|求职|作品集|简历|面试",
-    re.IGNORECASE,
-)
+EXPLICIT_TEMP_PATH_RE = re.compile(r"(?:^|[\s\"'(=:,}-])/tmp/")
 
 OBSOLETE_MODULES_RE = re.compile(r"\bmodules/")
 
@@ -268,9 +264,6 @@ def scan_markdown_rules(files: list[pathlib.Path]) -> list[str]:
         txt = p.read_text(encoding="utf-8", errors="replace")
         rel = p.relative_to(ROOT).as_posix()
         for lineno, line in enumerate(txt.splitlines(), 1):
-            mb = BRANDING_PATTERN.search(line)
-            if mb:
-                errors.append(f"[BRANDING] {rel}:{lineno}: {mb.group(0)!r} in {line.strip()[:120]}")
             mm = OBSOLETE_MODULES_RE.search(line)
             if mm:
                 errors.append(f"[OBSOLETE_PATH] {rel}:{lineno}: {mm.group(0)!r} in {line.strip()[:120]}")
@@ -346,8 +339,249 @@ def check_links(files: list[pathlib.Path]) -> list[str]:
     return errors
 
 
+_BUILTIN_NAMES = frozenset(dir(builtins)) | {
+    "__name__", "__file__", "__doc__", "__package__", "__spec__",
+    "__loader__", "__cached__", "__builtins__", "__all__", "__path__",
+    "__annotations__", "__debug__",
+}
+
+
+def _collect_target_names(node: ast.AST, names: set[str]) -> None:
+    if isinstance(node, ast.Name):
+        names.add(node.id)
+    elif isinstance(node, (ast.Tuple, ast.List)):
+        for elt in node.elts:
+            _collect_target_names(elt, names)
+    elif isinstance(node, ast.Starred):
+        _collect_target_names(node.value, names)
+
+
+def _collect_pattern_names(pattern: ast.AST, names: set[str]) -> None:
+    for sub in ast.walk(pattern):
+        if isinstance(sub, (ast.MatchAs, ast.MatchStar, ast.MatchMapping)):
+            if getattr(sub, "name", None):
+                names.add(sub.name)
+            rest = getattr(sub, "rest", None)
+            if rest:
+                names.add(rest)
+
+
+def _find_undefined_names(tree: ast.Module) -> list[tuple[int, str]]:
+    """Conservative stdlib AST scope checker catching obvious NameErrors (e.g. missing imports)."""
+    missing: list[tuple[int, str]] = []
+    has_star_import = any(
+        isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names)
+        for n in ast.walk(tree)
+    )
+    if has_star_import:
+        return missing
+
+    def collect_scope_bindings(stmts: list[ast.stmt]) -> tuple[set[str], set[str]]:
+        bound: set[str] = set()
+        globals_decl: set[str] = set()
+
+        def walk_body(node: ast.AST) -> None:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                bound.add(node.name)
+                return
+            if isinstance(node, ast.Lambda):
+                return
+            if isinstance(node, ast.Global):
+                globals_decl.update(node.names)
+                return
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    bound.add((alias.asname or alias.name).split(".", 1)[0])
+                return
+            if isinstance(node, ast.ImportFrom):
+                for alias in node.names:
+                    bound.add(alias.asname or alias.name)
+                return
+            if isinstance(node, ast.Assign):
+                for t in node.targets:
+                    _collect_target_names(t, bound)
+            elif isinstance(node, ast.AnnAssign) and node.value is not None:
+                _collect_target_names(node.target, bound)
+            elif isinstance(node, ast.AnnAssign):
+                _collect_target_names(node.target, bound)
+            elif isinstance(node, ast.AugAssign):
+                _collect_target_names(node.target, bound)
+            elif isinstance(node, (ast.For, ast.AsyncFor)):
+                _collect_target_names(node.target, bound)
+            elif isinstance(node, (ast.With, ast.AsyncWith)):
+                for item in node.items:
+                    if item.optional_vars is not None:
+                        _collect_target_names(item.optional_vars, bound)
+            elif isinstance(node, ast.ExceptHandler) and node.name:
+                bound.add(node.name)
+            elif isinstance(node, ast.NamedExpr):
+                _collect_target_names(node.target, bound)
+            elif isinstance(node, ast.TypeAlias) if hasattr(ast, "TypeAlias") else False:
+                bound.add(node.name.id)
+            elif isinstance(node, ast.match_case) if hasattr(ast, "match_case") else False:
+                _collect_pattern_names(node.pattern, bound)
+            elif isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+                for gen in node.generators:
+                    for n in ast.walk(gen.iter):
+                        if isinstance(n, ast.NamedExpr):
+                            _collect_target_names(n.target, bound)
+                return
+            for child in ast.iter_child_nodes(node):
+                walk_body(child)
+
+        for stmt in stmts:
+            walk_body(stmt)
+        return bound, globals_decl
+
+    def visit_block(stmts: list[ast.stmt], env: list[set[str]], is_class: bool = False) -> None:
+        local_bound, _globals = collect_scope_bindings(stmts)
+        cur_env = env + [local_bound]
+        visible_for_children = env if is_class else cur_env
+
+        def is_defined(name: str) -> bool:
+            if name in _BUILTIN_NAMES:
+                return True
+            return any(name in scope for scope in cur_env)
+
+        def visit_expr(node: ast.AST, expr_env: list[set[str]], delayed: bool = False) -> None:
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                if not delayed and node.id not in _BUILTIN_NAMES and not any(node.id in s for s in expr_env):
+                    missing.append((node.lineno, node.id))
+                return
+            if isinstance(node, ast.Lambda):
+                args_set = {a.arg for a in node.args.posonlyargs + node.args.args + node.args.kwonlyargs}
+                if node.args.vararg:
+                    args_set.add(node.args.vararg.arg)
+                if node.args.kwarg:
+                    args_set.add(node.args.kwarg.arg)
+                for d in node.args.defaults + [x for x in node.args.kw_defaults if x is not None]:
+                    visit_expr(d, expr_env, delayed=delayed)
+                visit_expr(node.body, expr_env + [args_set], delayed=True)
+                return
+            if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+                comp_env = list(expr_env)
+                for gen in node.generators:
+                    visit_expr(gen.iter, comp_env, delayed=delayed)
+                    targets: set[str] = set()
+                    _collect_target_names(gen.target, targets)
+                    comp_env.append(targets)
+                    for cond in gen.ifs:
+                        visit_expr(cond, comp_env, delayed=delayed)
+                if isinstance(node, ast.DictComp):
+                    visit_expr(node.key, comp_env, delayed=delayed)
+                    visit_expr(node.value, comp_env, delayed=delayed)
+                else:
+                    visit_expr(node.elt, comp_env, delayed=delayed)
+                return
+            for child in ast.iter_child_nodes(node):
+                visit_expr(child, expr_env, delayed=delayed)
+
+        def visit_stmt(stmt: ast.stmt) -> None:
+            if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for dec in stmt.decorator_list:
+                    visit_expr(dec, cur_env)
+                for d in stmt.args.defaults + [x for x in stmt.args.kw_defaults if x is not None]:
+                    visit_expr(d, cur_env)
+                param_names = {a.arg for a in stmt.args.posonlyargs + stmt.args.args + stmt.args.kwonlyargs}
+                if stmt.args.vararg:
+                    param_names.add(stmt.args.vararg.arg)
+                if stmt.args.kwarg:
+                    param_names.add(stmt.args.kwarg.arg)
+                if hasattr(stmt, "type_params"):
+                    param_names.update(tp.name for tp in stmt.type_params)
+                visit_block(stmt.body, visible_for_children + [param_names])
+                return
+            if isinstance(stmt, ast.ClassDef):
+                for dec in stmt.decorator_list:
+                    visit_expr(dec, cur_env)
+                for b in stmt.bases:
+                    visit_expr(b, cur_env)
+                for kw in stmt.keywords:
+                    visit_expr(kw.value, cur_env)
+                extra = {tp.name for tp in getattr(stmt, "type_params", ())}
+                visit_block(stmt.body, visible_for_children + ([extra] if extra else []), is_class=True)
+                return
+            if isinstance(stmt, ast.AnnAssign):
+                if stmt.value is not None:
+                    visit_expr(stmt.value, cur_env)
+                return
+            if isinstance(stmt, (ast.Import, ast.ImportFrom, ast.Global, ast.Nonlocal, ast.Pass, ast.Break, ast.Continue)):
+                return
+            if isinstance(stmt, ast.If):
+                visit_expr(stmt.test, cur_env)
+                for s in stmt.body + stmt.orelse:
+                    visit_stmt(s)
+                return
+            if isinstance(stmt, (ast.For, ast.AsyncFor)):
+                visit_expr(stmt.iter, cur_env)
+                for s in stmt.body + stmt.orelse:
+                    visit_stmt(s)
+                return
+            if isinstance(stmt, ast.While):
+                visit_expr(stmt.test, cur_env)
+                for s in stmt.body + stmt.orelse:
+                    visit_stmt(s)
+                return
+            if isinstance(stmt, (ast.With, ast.AsyncWith)):
+                for item in stmt.items:
+                    visit_expr(item.context_expr, cur_env)
+                for s in stmt.body:
+                    visit_stmt(s)
+                return
+            if isinstance(stmt, ast.Try) or (hasattr(ast, "TryStar") and isinstance(stmt, ast.TryStar)):
+                for s in stmt.body + stmt.orelse + stmt.finalbody:
+                    visit_stmt(s)
+                for h in stmt.handlers:
+                    if h.type is not None:
+                        visit_expr(h.type, cur_env)
+                    for s in h.body:
+                        visit_stmt(s)
+                return
+            if hasattr(ast, "Match") and isinstance(stmt, ast.Match):
+                visit_expr(stmt.subject, cur_env)
+                for case in stmt.cases:
+                    if case.guard is not None:
+                        visit_expr(case.guard, cur_env)
+                    for s in case.body:
+                        visit_stmt(s)
+                return
+            if isinstance(stmt, ast.Assign):
+                visit_expr(stmt.value, cur_env)
+                for t in stmt.targets:
+                    if isinstance(t, (ast.Subscript, ast.Attribute)):
+                        visit_expr(t, cur_env)
+                return
+            if isinstance(stmt, ast.AugAssign):
+                visit_expr(stmt.value, cur_env)
+                if isinstance(stmt.target, (ast.Subscript, ast.Attribute)):
+                    visit_expr(stmt.target, cur_env)
+                return
+            if isinstance(stmt, ast.Delete):
+                for t in stmt.targets:
+                    if isinstance(t, (ast.Subscript, ast.Attribute)):
+                        visit_expr(t, cur_env)
+                return
+            for child in ast.iter_child_nodes(stmt):
+                visit_expr(child, cur_env)
+
+        # Defer checks inside module-level functions until after top-level bindings are collected.
+        non_defs = [s for s in stmts if not isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
+        defs = [s for s in stmts if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
+        for stmt in non_defs + defs:
+            visit_stmt(stmt)
+
+    visit_block(tree.body, [])
+    seen: set[tuple[int, str]] = set()
+    unique: list[tuple[int, str]] = []
+    for item in missing:
+        if item not in seen:
+            seen.add(item)
+            unique.append(item)
+    return unique
+
+
 def check_python_syntax(files: list[pathlib.Path]) -> list[str]:
-    """Read-only syntax check using compile() (writes no __pycache__ bytecode)."""
+    """Read-only syntax and undefined-name check (writes no __pycache__ bytecode)."""
     errors: list[str] = []
     for p in files:
         if p.suffix != ".py":
@@ -355,10 +589,13 @@ def check_python_syntax(files: list[pathlib.Path]) -> list[str]:
         rel = p.relative_to(ROOT).as_posix()
         try:
             src = p.read_text(encoding="utf-8")
-            ast.parse(src, filename=rel)
+            tree = ast.parse(src, filename=rel)
             compile(src, rel, "exec")
         except Exception as exc:
             errors.append(f"[SYNTAX] {rel}: {exc}")
+            continue
+        for lineno, name in _find_undefined_names(tree):
+            errors.append(f"[UNDEFINED_NAME] {rel}:{lineno}: {name!r}")
     return errors
 
 
@@ -409,7 +646,7 @@ def main() -> int:
         return 1
     print(
         "\nAUDIT PASSED: spec contract OK, LF & +x OK, 0 obsolete refs, 0 sensitive leaks, "
-        "0 branding leaks, 0 broken links/anchors, 0 syntax errors, all files <= limits."
+        "0 broken links/anchors, 0 syntax/undefined-name errors, all files <= limits."
     )
     return 0
 

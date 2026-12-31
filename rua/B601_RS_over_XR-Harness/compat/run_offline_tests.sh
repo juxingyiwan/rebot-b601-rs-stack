@@ -14,6 +14,7 @@ if [ -d "$XR_HARNESS_REPO/tests/rebot_b601_rap" ]; then
 fi
 
 export PYTHONPATH="$XR_HARNESS_REPO/adapters${PYTHONPATH:+:$PYTHONPATH}"
+export B601_STATION_EXAMPLE_CONFIG="$PKG_ROOT/configs/station.example.json"
 export CUDA_VISIBLE_DEVICES=""
 if "$PY_B601" -c "import pytest" >/dev/null 2>&1; then
   exec "$PY_B601" -m pytest -q "$TEST_TARGET"

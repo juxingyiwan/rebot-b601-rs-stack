@@ -21,29 +21,31 @@
   <a href="#wam">WAM</a> ·
   <a href="#vla">Wall-OSS-0.5 (VLA)</a> ·
   <a href="#benchmark">跨范式对比</a> ·
+  <a href="#infrastructure">安全与工具</a> ·
   <a href="#packages">子包总览</a> ·
   <a href="docs/architecture.md">系统架构</a>
 </p>
 
 </div>
 
-<a id="uni-robot-agent"></a>
+**本仓定位：** 收录原创的 ReBot B601-RS 硬件适配、安全生命周期、控制回路优化、标定工具与真机评测记录，均以最小化 `patch + overlay + config.sh` 形式叠加在固定 commit 的开源上游之上（详见 [NOTICE.md](NOTICE.md)）。本仓不分发预训练权重、数据集或上游源码分支。
+
 <a id="agents"></a>
 
 ## RUA — uni-robot-agent 与 XR-Harness
 
-在同一台 B601-RS 实验台上对比两条零示教 RUA 路线，均在 Direct `clean` 模式下完成复合拧灯泡入盒任务：
+在同一台 B601-RS 实验台上对比两条零示教 RUA 路线，均在 Direct `clean` 模式下完成复合拧灯泡入盒任务，使用**同一前沿 VLM 基座**与推理配置（XR-Harness 额外调用本地 SAM3 视觉分割服务）：
 
 | 框架 | 架构与隔离 | 真机结果与说明 |
 | --- | --- | --- |
-| **uni-robot-agent** | 单卡 RTX 3090 三进程隔离（B601 环境服务、零依赖纯 PyTorch Wall-OSS-0.5 Actor 服务、Agent CLI）；`+35/-10` 上游补丁（`deferred_step_observation`）+ `verified_mode0` 原子停机 | **10/10**（n=10），均耗 19.2 min，4.93M tok/次（缓存 97.7%）；支持可选本地 Wall-OSS-0.5 Actor 混合模式（已完成实机联调与安全停机验证） |
-| **XR-Harness** | 单进程解耦 RAP v3 gRPC 适配；上游 0 文件落盘修改（`4156958d`），`MetaPathFinder` 运行时补丁（`xr_b601_platform_patch.py`）对齐原子快照，默认 `--probe` 启动 | **10/10**（n=10），均耗 13.5 min，3.21M tok/次（缓存 96.2%）— **Token -35%**、思考耗时 -41%、总耗时 -30% |
+| **uni-robot-agent** | 单卡 RTX 3090 三进程隔离（B601 环境服务、零依赖独立纯 PyTorch Wall-OSS-0.5 Actor 服务、Agent CLI）；`+35/-10` 上游补丁（`deferred_step_observation`）+ `verified_mode0` 失能核验 | **10/10**（n=10）；配对 n=3 统计批次：均耗 19.2 min，72.0 reqs/次，4.93M tok/次（缓存 97.7%）；支持可选本地 Wall-OSS-0.5 Actor 混合模式（已完成实机联调与安全停机核验） |
+| **XR-Harness** | 单进程解耦 RAP v3（gRPC 机器人协议）适配；上游 0 文件落盘修改（`4156958d`），`MetaPathFinder` 运行时补丁（`xr_b601_platform_patch.py`）对齐原子快照，默认 `--probe` 启动 | **10/10**（n=10）；配对 n=3 统计批次（同源 VLM + 本地 SAM3）：均耗 13.5 min，57.7 reqs/次，3.21M tok/次（缓存 96.2%）— **Token -35%**、思考耗时 -41%、总耗时 -30%、请求 -20% |
 
 <table width="100%">
   <tr>
     <td width="50%" align="center">
       <img src="assets/rua/rua_unscrew_bulb_to_box.gif" width="100%" alt="uni-robot-agent 拧灯泡防掉落入盒">
-      <br><sub><b>uni-robot-agent</b> · 全程 19:26（59.1 s 加速剪辑）</sub>
+      <br><sub><b>uni-robot-agent</b> · Run 2 有效片段 19:26（59.1 s 加速剪辑）</sub>
     </td>
     <td width="50%" align="center">
       <img src="assets/xr_harness/xr_harness_unscrew_bulb_to_box.gif" width="100%" alt="XR-Harness 拧灯泡防掉落入盒">
@@ -58,11 +60,11 @@
 
 ## 迭代式离线转在线 HIL-RL — Evo-RLT
 
-基于双 CAN 人机协同介入（HIL）的 RL-Token + Chunk Actor-Critic 后训练闭环：先采集纠偏数据，离线迭代重训后执行 **0%-HIL** 纯自主评测：
+基于双 CAN 人机协同介入（HIL）的 RL-Token + Chunk Actor-Critic 后训练闭环：先采集纠偏数据，离线迭代重训后执行 **0%-HIL**（零人工介入）自主评测：
 
 | 维度 | 关键发现 |
 | --- | --- |
-| **自主评测收益** | Cube2Box（Exp G2）：**3/10 → 7/10**（带外漂移 +14.2% → +0.85%）；ScrewBulb（`r01`）：经 chunk-anchor 相对臂动作后 **8/10 → 10/10** |
+| **自主评测收益** | Cube2Box（抓取方块入碗，Exp G2）：**3/10 → 7/10**（带外漂移 +14.2% → +0.85%）；ScrewBulb（`r01`）：经 chunk-anchor 相对臂动作后 **8/10 → 10/10** |
 | **控制与推理节拍** | `defer_encoding` 在线回放（1.65 ms）、推理无条件懒分词（55.6 → 1.54 ms，36× 加速）与 `arm_startup_warmup` RTC 代际隔离 |
 | **接触力学动机** | 1:1 CAD 双视角投影与遥测表明，浅抓上漂使侧向关节力矩代理量（基于电机电流估算，未作重力补偿）放大 **3.0×**（1.15 → 3.45 Nm，峰 7.86 Nm） |
 
@@ -78,6 +80,14 @@
     </td>
   </tr>
 </table>
+
+**Exp G1 → G2 迭代失稳根因复盘：**
+- **锯齿抖动**（`beta=0.02`）：排除人工示教抖动，定位到 70 维扁平 MLP Critic 奖励高频 ReLU 扰动；`actor_smooth_weight=0.5` 虽去抖但诱发整块上抬抓空，已回退。
+- **空间坍缩与链式漂移**：早期正样本仅覆盖离线 `shoulder_pan` 跨度的 1/5，链式续训将带外误差放大至 +14.2%。
+- **稳定配方**：回归 `beta=0.3`、50:50 混采、每轮从干净离线基线重启，配合 6 宫格空间×旋转 HIL 采集，将带外漂移压至 **+0.85%**，0%-HIL 自主评测由 **3/10 → 7/10**。
+
+<details>
+<summary>接触力学动机示意图与 SFT 侧向力矩代理量遥测</summary>
 
 <table width="100%">
   <tr>
@@ -96,13 +106,6 @@
   </tr>
 </table>
 
-<details>
-<summary>Exp G1 → G2 迭代失稳根因复盘（锯齿抖动、空间坍缩与链式漂移）</summary>
-
-- **锯齿抖动**（`beta=0.02`）：排除人工示教抖动，定位到 70 维扁平 MLP Critic 奖励高频 ReLU 扰动；`actor_smooth_weight=0.5` 虽去抖但诱发整块上抬抓空，已回退。
-- **空间坍缩与链式漂移**：早期正样本仅覆盖离线 `shoulder_pan` 跨度的 1/5，链式续训将带外误差放大至 +14.2%。
-- **稳定配方**：回归 `beta=0.3`、50:50 混采、每轮从干净离线基线重启，配合 6 宫格空间×旋转 HIL 采集，将带外漂移压至 **+0.85%**，0%-HIL 自主评测由 **3/10 → 7/10**。
-
 </details>
 
 **文档：** [复现包](vla+rl/B601_RS_over_Evo-RLT/README.md) · [快速上手](vla+rl/B601_RS_over_Evo-RLT/QUICKSTART.md) · [Evo-RLT 深度剖析](docs/evo_rlt_deep_dive.md) · [接触力学机理](docs/evo_rlt_screw_bulb_mechanics.md)
@@ -115,7 +118,7 @@
 
 | 模型 | 骨干与动作空间 | 部署与验证 |
 | --- | --- | --- |
-| **Cosmos Policy**（基础直出策略） | Cosmos-Predict2-2B，200 集数据（85,973 帧，真实 t+16 未来帧）；16×7 关节块、5 步去噪、8 步执行 | 本地回环 HTTP 解耦（`serial` 块间停顿，块内目标 30 Hz）、`front_home`、Robot Init · 283 项通过（49 组） |
+| **Cosmos Policy**（基础直出策略） | Cosmos-Predict2-2B，200 集数据（85,973 帧，真实 t+16 未来帧）；16×7 关节块、5 步去噪、8 步执行 | 本地回环 HTTP 解耦（`serial` 块间停顿，块内目标 30 Hz）、`front_home`、Robot Init · 283 项通过（39 组单测） |
 | **FastWAM** | Wan2.2-TI2V-5B + ActionDiT，预测 7 维基座系 EE-Delta 并实时锚定实测 FK | Guided RTC、SHA-256 源码溯源审计 · **432** 项 CPU 回归测试 |
 
 <table width="100%">
@@ -162,13 +165,13 @@
   </tr>
 </table>
 
-**文档：** [Cosmos Policy 复现包](wam/B601_RS_over_Cosmos-Policy/README.md) · [Cosmos Policy 文档](docs/cosmos_policy_b601.md) · [FastWAM 入口](wam/B601_RS_over_FastWAM/README.md) · [FastWAM 独立仓](https://github.com/juxingyiwan/fastwam)
+**文档：** [Cosmos Policy 复现包](wam/B601_RS_over_Cosmos-Policy/README.md) · [Cosmos Policy 文档](docs/cosmos_policy_b601.md) · [FastWAM 入口](wam/B601_RS_over_FastWAM/README.md) · [Wall-X 与 FastWAM 说明](docs/wall_x_and_fastwam.md) · [FastWAM 独立仓](https://github.com/juxingyiwan/fastwam)
 
 <a id="vla"></a>
 
 ## 实时 VLA 控制 — Wall-OSS-0.5
 
-面向长程拧灯泡任务的 Flow RTC 实时动作块适配，覆盖标准室内光与强阳光反光扰动，并完成仿真基准验证：LIBERO **98.2%**、RoboTwin 2.0 **(5-task subset: Clean 78.0% / Rand 86.6%)**。
+面向长程拧灯泡任务的 Flow RTC 实时动作块适配，覆盖标准室内光与强阳光反光扰动，并完成仿真基准验证：LIBERO **98.2%**、RoboTwin 2.0（5 任务子集：**Clean 78.0% / Rand 86.6%**）。
 
 <table width="100%">
   <tr>
@@ -198,7 +201,7 @@
 
 </details>
 
-**文档：** [Wall-OSS-0.5 入口](vla/B601_RS_over_Wall-OSS-0.5/README.md) · [Wall-X 独立仓](https://github.com/juxingyiwan/wall-x)
+**文档：** [Wall-OSS-0.5 入口](vla/B601_RS_over_Wall-OSS-0.5/README.md) · [Wall-X 与 FastWAM 说明](docs/wall_x_and_fastwam.md) · [Wall-X 独立仓](https://github.com/juxingyiwan/wall-x)
 
 <a id="benchmark"></a>
 
@@ -208,22 +211,22 @@
 
 | 方案 | 任务与数据 | 真机结果 | 单次耗时 | 算力与开销 |
 | --- | --- | :---: | :---: | --- |
-| **Wall-OSS-0.5**<br>VLA（SFT） | 拧下放桌面（n=10）<br>50 条遥操（47k 帧） | **80%**<br>（8/10） | **~40–47 s**<br>30 Hz 连续闭环 | 训练：3× A800 × 17.1 h（~51.4 GPU·h）<br>推理：单卡 RTX 3090（0 API） |
+| **Wall-OSS-0.5**<br>VLA（SFT） | 拧下放桌面（n=10）<br>50 条遥操（47k 帧） | **80%**<br>（8/10） | **~40–47 s**<br>30 Hz 闭环 | 训练：3× A800 × 17.1 h（~51.4 GPU·h）<br>推理：单卡 RTX 3090（0 API） |
 | **Evo-RLT**<br>HIL-RL | 拧下放桌面（n=10）<br>复用 50 条 + 10 条 HIL | **100%**<br>（10/10，0%-HIL） | **~48 s**<br>~11.4 Hz 闭环 | 增量训练：单卡 RTX 3090（~4.4 h）<br>推理：单卡 RTX 3090（0 API） |
-| **uni-robot-agent**<br>RUA（Direct） | 拧下防掉落入黑盒（n=10）<br>0 条示教（`clean`） | **100%**<br>（10/10） | **19.2 min**<br>929 s 思考 / 207 s 工具 | 训练：0<br>推理：**4.93M** tok/次（缓存 97.7%） |
-| **XR-Harness**<br>RUA（Direct + SAM3） | 拧下防掉落入黑盒（n=10）<br>0 条示教（`clean`） | **100%**<br>（10/10） | **13.5 min**<br>546 s 思考 / 261 s 工具 | 训练：0<br>推理：**3.21M** tok/次（缓存 96.2%） |
+| **uni-robot-agent**<br>RUA（Direct） | 拧下防掉落入黑盒（n=10）<br>0 条示教（`clean`） | **100%**<br>（10/10） | **19.2 min**（n=3 统计）<br>929 s 思考 / 207 s 工具 | 训练：0<br>推理：**4.93M** tok/次 · 72.0 reqs（缓存 97.7%） |
+| **XR-Harness**<br>RUA（Direct + SAM3） | 拧下防掉落入黑盒（n=10）<br>0 条示教（`clean`） | **100%**<br>（10/10） | **13.5 min**（n=3 统计）<br>546 s 思考 / 261 s 工具 | 训练：0<br>推理：**3.21M** tok/次 · 57.7 reqs（缓存 96.2%） |
 
 **核心权衡：**
-- **本地 VLA 与 HIL-RL**：Wall-OSS-0.5 执行最快（~40–47 s）、抗强光且零 API 开销；Evo-RLT 叠加 10 条 HIL 纠偏后自主评测升至 10/10（0%-HIL，n=10）。
-- **零示教 RUA**：两条路线均在 0 条示教下完成更难的防掉落入盒任务；XR-Harness 在同基座下引入本地 SAM3 后，Token **-35%**、思考耗时 **-41%**、总耗时 **-30%**、请求 -20%。
+- **本地 VLA 与 HIL-RL**：Wall-OSS-0.5 执行最快（~40–47 s）、抗强光且零 API 开销；Evo-RLT 叠加 10 条 HIL 纠偏后自主评测由 8/10 升至 10/10（0%-HIL，n=10）。
+- **零示教 RUA**：两条路线均在 0 条示教下完成更难的防掉落入盒任务（**10/10**，n=10）；在同基座配对 n=3 统计批次中，XR-Harness 引入本地 SAM3 后 Token **-35%**、思考耗时 **-41%**、总耗时 **-30%**、请求 **-20%**（72.0 → 57.7 reqs/次）。
 
 <a id="infrastructure"></a>
 
 ## 可复现感知与硬件安全基座
 
-- **双 AprilTag 固定像素 2D 视角对齐**（[`tools/apriltag_camera_align/`](tools/apriltag_camera_align/README.md)）— 双 AprilTag 固定像素 2D 视角对齐 Web 工具，支持 2D/3D 阈值解耦、运行时分辨率切换、光流兜底与原子备份（**130** 项 pytest 测试）。
+- **双 AprilTag 固定像素 2D 视角对齐**（[`tools/apriltag_camera_align/`](tools/apriltag_camera_align/README.md)）— 固定像素 2D 视角对齐 Web 工具，支持 2D/3D 阈值解耦、运行时分辨率切换、光流兜底与原子备份（**130** 项 pytest 测试）。
 - **统一控制与数据契约**（[`data/README.md`](data/README.md)）— LeRobot v3.0（30 Hz）、`q_phys = q_lerobot_cmd * [1, 1, -1, -1, -1, 1, 6]`、统一 CAN 独占锁（`B601_CAN_LOCK_PATH`）、前探归位（`front_home`）与固定随机种子 6 轴 Robot Init 扰动。
-- **真机安全红线**（[`SECURITY.md`](SECURITY.md)）— 先离线验证后实机、显式 `--allow-motion --operator-authorized` / `--execute --operator-authorized` 授权门禁、`front_home` 与夹爪归零堵转安全停机（fail-closed）、按负载分档热包络（Cosmos 65°C、Evo-RLT 65/70°C、uni-robot-agent / XR-Harness 115/125/135°C）与 `verified_mode0` 失能核验。
+- **真机安全红线**（[`SECURITY.md`](SECURITY.md) · [`docs/hardware_and_calibration.md`](docs/hardware_and_calibration.md)）— 先离线验证后实机、显式 `--allow-motion --operator-authorized` / `--execute --operator-authorized` 授权门禁、`front_home` 与夹爪归零堵转安全停机（fail-closed）、按负载分档的 RobStride MOSFET（`t_mos`）热包络（Cosmos 65°C、Evo-RLT 65/70°C、uni-robot-agent / XR-Harness 115/125/135°C）与 `verified_mode0` 失能核验。
 
 <a id="packages"></a>
 
@@ -232,9 +235,9 @@
 | 子包 | 范式 | 核心已验证结果 | 交付形态 |
 | --- | --- | --- | --- |
 | [`rua/B601_RS_over_uni-robot-agent`](rua/B601_RS_over_uni-robot-agent/README.md) | RUA | Direct `clean` **10/10**（n=10）；可选 Wall-OSS-0.5 混合联调（`verified_mode0`） | 完整包（`patch + overlay`） |
-| [`rua/B601_RS_over_XR-Harness`](rua/B601_RS_over_XR-Harness/README.md) | RUA · RAP v3 | Direct `clean` **10/10**（n=10，Token -35% / 思考 -41%）；17 项单测 | 完整包（`overlay + runtime patch`） |
+| [`rua/B601_RS_over_XR-Harness`](rua/B601_RS_over_XR-Harness/README.md) | RUA · RAP v3 | Direct `clean` **10/10**（n=10，Token -35% / 思考 -41%）；18 项单测 | 完整包（`overlay + runtime patch`） |
 | [`vla+rl/B601_RS_over_Evo-RLT`](vla+rl/B601_RS_over_Evo-RLT/README.md) | 迭代式 HIL-RL | Cube2Box **3/10 → 7/10**；ScrewBulb **8/10 → 10/10**（0%-HIL，n=10） | 完整包（`patch + overlay`） |
-| [`wam/B601_RS_over_Cosmos-Policy`](wam/B601_RS_over_Cosmos-Policy/README.md) | WAM（基础直出） | 3 任务直出策略真机演示（200 集 / 85,973 帧）；283 项通过（49 组） | 完整包（`patch + overlay`） |
+| [`wam/B601_RS_over_Cosmos-Policy`](wam/B601_RS_over_Cosmos-Policy/README.md) | WAM（基础直出） | 3 任务直出策略真机演示（200 集 / 85,973 帧）；283 项通过（39 组单测） | 完整包（`patch + overlay`） |
 | [`wam/B601_RS_over_FastWAM`](wam/B601_RS_over_FastWAM/README.md) | WAM | 3 任务 Guided RTC 真机演示；**432** 项 CPU 回归测试 | [独立主仓](https://github.com/juxingyiwan/fastwam) |
 | [`vla/B601_RS_over_Wall-OSS-0.5`](vla/B601_RS_over_Wall-OSS-0.5/README.md) | VLA 与 Flow RTC | 标准与强光拧灯泡；LIBERO **98.2%** / RoboTwin 5 任务子集 | [独立主仓](https://github.com/juxingyiwan/wall-x) |
 | [`tools/apriltag_camera_align`](tools/apriltag_camera_align/README.md) | 感知工具 | 双码固定像素 2D 视角对齐 Web 工具；**130** 项 pytest 测试 | 独立工具 |

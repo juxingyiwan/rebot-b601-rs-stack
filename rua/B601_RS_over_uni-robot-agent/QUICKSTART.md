@@ -37,9 +37,8 @@ bash compat/run_offline_tests.sh
 Export host/port variables explicitly in your shell (no host IPs or ports are hardcoded in this repository):
 
 ```bash
-export RUA_ENV_HOST="<ENV_HOST>"
+export RUA_HOST="<ENV_HOST>"
 export RUA_ENV_PORT="<ENV_PORT>"
-export RUA_MONITOR_HOST="<MONITOR_HOST>"
 export RUA_MONITOR_PORT="<MONITOR_PORT>"
 export UNI_ROBOT_AGENT_API_KEY="$OPENAI_API_KEY"
 
@@ -47,16 +46,16 @@ export UNI_ROBOT_AGENT_API_KEY="$OPENAI_API_KEY"
 "$PY_B601" -m uni_robot_agent.integrations.rebot_b601.environment.server \
   --config "$ENV_CONFIG" --run-id probe_001 --probe
 "$PY_B601" -m uni_robot_agent.integrations.rebot_b601.environment.server \
-  --config "$ENV_CONFIG" --run-id run_001 --host "$RUA_ENV_HOST" --port "$RUA_ENV_PORT" \
+  --config "$ENV_CONFIG" --run-id run_001 --host "$RUA_HOST" --port "$RUA_ENV_PORT" \
   --allow-motion --operator-authorized
 
 # Terminal 2: Agent CLI in Direct `clean` mode (benchmarked 10/10)
 uni-robot-agent run \
   --integration rebot_b601 --robot-id follower1 \
-  --env-url "http://${RUA_ENV_HOST}:${RUA_ENV_PORT}" \
+  --env-url "http://${RUA_HOST}:${RUA_ENV_PORT}" \
   --model "<YOUR_VLM_MODEL>" --provider-url "https://api.example.com/v1" \
   --tool-profile clean \
-  --monitor --monitor-host "$RUA_MONITOR_HOST" --monitor-port "$RUA_MONITOR_PORT"
+  --monitor --monitor-host "$RUA_HOST" --monitor-port "$RUA_MONITOR_PORT"
 ```
 
 ## 5. Optional: Hybrid Mode with Standalone `Wall-OSS-0.5` Actor
@@ -64,7 +63,8 @@ uni-robot-agent run \
 > Only `15.3 s` live integration smoke test completed so far; end-to-end hybrid task evaluation is pending.
 
 ```bash
-# Terminal 3: Standalone Wall-OSS-0.5 Actor server
+# Copy configs/rebot_b601_walloss05.example.toml -> actor.local.toml and replace
+# host/checkpoint/sha256 AND set [http].port to an unquoted TOML integer.
 HF_HUB_OFFLINE=1 "$PY_ACTOR" -m uni_robot_agent.services.actor.server --config "$ACTOR_CONFIG"
 
 # Re-run Agent CLI with:

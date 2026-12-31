@@ -5,16 +5,18 @@ ROOT="$PWD"
 PYTHON_BIN="${PYTHON_BIN:-$ROOT/.venv/bin/python}"
 if [[ ! -x "$PYTHON_BIN" ]]; then PYTHON_BIN="python3"; fi
 CAMERA_DEVICE="${CAMERA_DEVICE:-0}"
-HOST="${HOST:-localhost}"
-PORT="${PORT:-0}"
+HOST="${HOST:-${APRILTAG_HOST:-localhost}}"
+PORT="${PORT:-${APRILTAG_PORT:-0}}"
 print_web_urls() {
-  "$PYTHON_BIN" - "$pid" <<'PY'
+  "$PYTHON_BIN" - "$pid" "$ROOT/logs/server.log" <<'PY'
 import ipaddress
 from pathlib import Path
+import re
 import subprocess
 import sys
 
 args = Path('/proc', sys.argv[1], 'cmdline').read_bytes().decode().split('\0')
+log_path = Path(sys.argv[2])
 def option(name, default):
     value = default
     for i, arg in enumerate(args):
@@ -25,6 +27,10 @@ def option(name, default):
     return value
 
 host, port = option('--host', 'localhost'), option('--port', '0')
+if port == '0' and log_path.is_file():
+    matches = re.findall(r'AprilTag alignment:\s*http://(?:\[[^\]]+\]|[^:\s]+):(\d+)', log_path.read_text(encoding='utf-8', errors='replace'))
+    if matches:
+        port = matches[-1]
 is_unspecified = False
 try:
     is_unspecified = ipaddress.ip_address(host).is_unspecified
@@ -43,7 +49,7 @@ if is_unspecified:
     print('Current network addresses (the IP may change after reconnecting):')
     for address in addresses:
         print(f'  http://{address}:{port}')
-    print(f'On the experiment machine: http://localhost:{port}')
+    print(f'Locally: http://localhost:{port}')
 else:
     address = f'[{host}]' if ':' in host else host
     print(f'Web address: http://{address}:{port}')

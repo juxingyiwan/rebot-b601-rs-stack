@@ -263,7 +263,7 @@ class B601LocalBackend:
             q_rad = np.asarray(q_rad_seq, dtype=np.float64)
             ok = bool(q_rad.shape == (6,) and np.isfinite(q_rad).all() and self.kinematics.in_arm_limits(q_rad))
             grip_deg = opening_to_gripper_deg(float(gripper))
-            grip_lo, grip_hi = float(self.cfg.limits_deg[6, 0]), float(self.cfg.limits_deg[6, 1])
+            grip_lo, grip_hi = float(self.cfg.limits_deg[6][0]), float(self.cfg.limits_deg[6][1])
             if ok and not (grip_lo <= grip_deg <= grip_hi):
                 return {"ok": False, "reason": "gripper_out_of_limits", "planned_waypoints": 0}
             return {
@@ -424,8 +424,9 @@ class B601LocalBackend:
                     code="hardware_fault",
                 )
             receipt = self.hardware.run_safe_home(
-                release_gripper=(gripper_completion == "hold"),
+                release_gripper=False,
                 close_gripper=(gripper_completion == "close"),
+                preserve_gripper=(gripper_completion == "hold"),
                 phase="return_home",
             )
             if gripper_completion == "close":

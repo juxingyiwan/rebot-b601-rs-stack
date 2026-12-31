@@ -1,0 +1,21 @@
+{
+  "schema": "evo-rlt.b601-deflection-profile.v1",
+  "backend": "seeed_native",
+  "commissioned": false,
+  "native_total_torque_bound_verified": false,
+  "dual_handoff_verified": false,
+  "gripper_workflow_verified": false,
+  "gripper_mode": "manual",
+  "gravity_scale": [1.0, 1.0, 0.98, 1.0, 1.0, 1.0],
+  "calibration_run": null,
+  "zero_reference_sha256": "<HARDWARE_ZERO_REFERENCE_SHA256>",
+  "motor_identities": {
+    "1": "<MOTOR_1_UID_16HEX>",
+    "2": "<MOTOR_2_UID_16HEX>",
+    "3": "<MOTOR_3_UID_16HEX>",
+    "4": "<MOTOR_4_UID_16HEX>",
+    "5": "<MOTOR_5_UID_16HEX>",
+    "6": "<MOTOR_6_UID_16HEX>",
+    "7": "<MOTOR_7_UID_16HEX>"
+  }
+}

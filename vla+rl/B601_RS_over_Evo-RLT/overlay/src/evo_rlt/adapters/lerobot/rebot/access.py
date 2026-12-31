@@ -18,7 +18,12 @@ def runtime_runs_root(project=PROJECT_ROOT):
 def resolve_can_lock_path(channel='can0', *, project=PROJECT_ROOT):
     env_lock = os.environ.get('B601_CAN_LOCK_PATH', '').strip()
     if env_lock:
-        return Path(env_lock).expanduser()
+        base = Path(env_lock).expanduser()
+        if base.is_dir():
+            return base / f'rebot-b601-{channel}.lock'
+        if channel != 'can0':
+            return base.with_name(f'{base.stem}-{channel}{base.suffix}')
+        return base
     if Path(project).resolve() != PROJECT_ROOT.resolve():
         local = Path(project) / 'runs/locks'
         local.mkdir(parents=True, exist_ok=True)

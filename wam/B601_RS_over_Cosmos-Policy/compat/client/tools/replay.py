@@ -8,7 +8,7 @@ from runtime_config import load_profile
 from client import configure_transport,close_transport,query
 def main():
     p=argparse.ArgumentParser();p.add_argument('--count',type=int,default=3)
-    p.add_argument('--reference',type=Path,default=ROOT/'tests/fixtures/replay_reference_fast.npz')
+    p.add_argument('--reference',type=Path,required=True,help='Path to saved replay_reference.npz')
     p.add_argument('--output',type=Path);a=p.parse_args()
     if not 1<=a.count<=20:raise ValueError('Count must be 1..20')
     c=load_profile();r=np.load(a.reference,allow_pickle=False)
