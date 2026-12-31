@@ -2,21 +2,31 @@
 
 # B601-RS × Evo-RLT
 
-> **Status**: `Available` (sanitized patch, overlay, scripts, config templates, fail-closed safety guardrails & unit tests populated)  
-> Upstream baseline: [`MINT-SJTU/Evo-RLT`](https://github.com/MINT-SJTU/Evo-RLT) (`main` @ `43ae17afc9a4eeac9d844a3aeafa5950b6c67a9d`)
+> [!NOTE]
+> **Status**: Available — sanitized patch, overlay, scripts, config templates, fail-closed safety guardrails & unit tests populated.  
+> Upstream baseline: [`MINT-SJTU/Evo-RLT`](https://github.com/MINT-SJTU/Evo-RLT) (`43ae17afc9a4eeac9d844a3aeafa5950b6c67a9d`)
 
-Real-robot **Iterative Offline-to-Online HIL-RL** adaptation for the encoder-zeroed **Seeed ReBot B601-RS** (**6-DoF arm + 1-DoF gripper, 7-D action**). Every round separates dual-CAN HIL corrective data collection (`model_updates_during_recording=False`), offline iterative re-training (pure offline Stage 4 Chunk AC + sparse `0/1` terminal reward), and **`0%`-HIL fully autonomous evaluation**:
+Real-robot iterative offline-to-online HIL-RL adaptation for the encoder-zeroed **Seeed ReBot B601-RS** (6-DoF arm + 1-DoF gripper, 7-D action). Every round separates dual-CAN HIL corrective data collection (`model_updates_during_recording=False`), offline iterative re-training (pure offline Stage 4 Chunk AC + sparse 0/1 terminal reward), and **0%-HIL** fully autonomous evaluation:
 
-1. **`Cube2Box`** (historical task alias for `"Grasp the cube to the bowl"`): `pi0.5` SFT → RL-Token → Transition Cache → Offline Chunk AC → Dual-CAN HIL collection (`rtc=true`) → clean `50:50` mixed AC → **`0%`-HIL autonomous eval `3/10 → 7/10`** (`n=10`, Exp G2).
-2. **`ScrewBulb`** (`"Unscrew the light bulb"`): `Wall-OSS-0.5` chunk-anchor relative arm actions + absolute gripper, unconditional lazy inference tokenization (`30 Hz` intra-chunk cadence, **`rtc=false`**, `~11.4 Hz` effective closed-loop rate), `10` HIL corrective episodes → **`0%`-HIL autonomous eval `10/10`** (`r01`, `n=10` pilot; no HIL-DAgger baseline) vs **`8/10`** (`Wall-OSS-0.5` SFT).
+1. **Cube2Box** (historical task alias for *"Grasp the cube to the bowl"*): pi0.5 SFT → RL-Token → Transition Cache → Offline Chunk AC → Dual-CAN HIL collection (`rtc=true`) → clean 50:50 mixed AC → 0%-HIL autonomous eval **3/10 → 7/10** (*n*=10, Exp G2).
+2. **ScrewBulb** (*"Unscrew the light bulb"*): Wall-OSS-0.5 chunk-anchor relative arm actions + absolute gripper, unconditional lazy inference tokenization (30 Hz intra-chunk cadence, `rtc=false`, ~11.4 Hz effective closed-loop rate), 10 HIL corrective episodes → 0%-HIL autonomous eval **10/10** (`r01`, *n*=10 pilot; no HIL-DAgger baseline) vs. 8/10 (Wall-OSS-0.5 SFT).
 
-Technical reports: [Evo-RLT Deep Dive](../../docs/evo_rlt_deep_dive.md) · [ScrewBulb Contact Mechanics](../../docs/evo_rlt_screw_bulb_mechanics.md)
+**Docs:** [Evo-RLT Deep Dive](../../docs/evo_rlt_deep_dive.md) · [ScrewBulb Contact Mechanics](../../docs/evo_rlt_screw_bulb_mechanics.md)
 
 ## Real-Robot HIL Collection Videos
 
-| `Cube2Box` HIL Collection (Exp G2 `r02`, `1.5×`) | `ScrewBulb` HIL Collection (`r01`, `3×`) |
-| :---: | :---: |
-| ![Evo-RLT Cube2Box HIL](../../assets/evo_rlt/evo_rlt_cube2box_hil.gif) | ![Evo-RLT ScrewBulb HIL](../../assets/evo_rlt/evo_rlt_screw_bulb_hil.gif) |
+<table width="100%">
+  <tr>
+    <td width="50%" align="center">
+      <img src="../../assets/evo_rlt/evo_rlt_cube2box_hil.gif" width="100%" alt="Evo-RLT Cube2Box HIL collection">
+      <br><sub><b>Cube2Box HIL Collection</b> · Exp G2 <code>r02</code> · 1.5×</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="../../assets/evo_rlt/evo_rlt_screw_bulb_hil.gif" width="100%" alt="Evo-RLT ScrewBulb HIL collection">
+      <br><sub><b>ScrewBulb HIL Collection</b> · <code>r01</code> · 3×</sub>
+    </td>
+  </tr>
+</table>
 
 ## Reading Route
 
@@ -49,7 +59,5 @@ vla+rl/B601_RS_over_Evo-RLT/
 └── tests/                     # 60 hardware-free test modules (rlt/, rebot/, native_rollout/)
 ```
 
-## Safety Redlines
-
-- Complete offline validation before connecting physical hardware (`B601_CAN_LOCK_PATH` coordinates exclusive CAN access).
-- Keep `can0` (follower) and `can1` (isomorphic RS leader) unactuated until explicit on-site operator confirmation and e-stop readiness.
+> [!WARNING]
+> **Safety Redlines**: Complete offline validation before connecting physical hardware (`B601_CAN_LOCK_PATH` coordinates exclusive CAN access). Keep `can0` (follower) and `can1` (isomorphic RS leader) unactuated until explicit on-site operator confirmation and e-stop readiness.
