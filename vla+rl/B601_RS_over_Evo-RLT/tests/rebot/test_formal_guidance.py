@@ -213,7 +213,15 @@ def test_pair_uses_requested_five_degree_arm_and_gripper_alignment(pair):
 
 
 # Real coordinator, spawned simulated owners, current formal controller.
-from tests.rebot.test_session import pair
+try:
+    from tests.rebot.test_session import pair
+except ModuleNotFoundError as _exc:
+    if _exc.name != 'lerobot' and not (_exc.name or '').startswith('lerobot.'):
+        raise
+
+    @pytest.fixture
+    def pair():
+        pytest.skip(f'{_exc.name} not installed')
 
 
 def formal_simulated_runtime(robot,spec):

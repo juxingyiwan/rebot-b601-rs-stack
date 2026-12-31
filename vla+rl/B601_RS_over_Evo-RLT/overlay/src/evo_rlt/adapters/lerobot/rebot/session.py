@@ -4,7 +4,6 @@ import time
 
 from evo_rlt.adapters.lerobot.embodiment import RecordingSession
 from .access import PROJECT_ROOT, require_hardware_available, runtime_runs_root
-from .config import RebotFollowerConfig, RebotLeaderConfig
 from .controller import PairController, live_owner, live_runtime, load_manual_profile
 from .dual_session import ArmOwner
 from .manual import load_trial
@@ -69,6 +68,7 @@ class RebotSession(RecordingSession):
     def __init__(self, robot_config, teleop_config, *, manual_mode='disabled',
                  manual_profile=None, policy_sync_leader=True, apply_zero_offset=True,
                  output_dir=None, devices=True):
+        from .config import RebotFollowerConfig, RebotLeaderConfig
         if not isinstance(robot_config, RebotFollowerConfig) or not isinstance(teleop_config, RebotLeaderConfig):
             raise TypeError('Rebot session requires native rebot_follower/rebot_leader configs')
         if type(apply_zero_offset) is not bool:
