@@ -40,9 +40,18 @@
 
 > 指令：*"Unscrew the light bulb without letting it drop and place it inside the black rectangular box."* — Direct `clean` 零故障闭环实机演示。
 
-| `uni-robot-agent`（`59.1 s` 剪辑版，源自 `19:26` 运行） | `XR-Harness`（`41.0 s` 剪辑版，源自 `11:29` 运行） |
-| :---: | :---: |
-| ![uni-robot-agent 拧灯泡防掉落入盒](assets/rua/rua_unscrew_bulb_to_box.gif) | ![XR-Harness 拧灯泡防掉落入盒](assets/xr_harness/xr_harness_unscrew_bulb_to_box.gif) |
+<table width="100%">
+  <tr>
+    <td width="50%" align="center">
+      <strong><code>uni-robot-agent</code></strong> · <code>19:26 → 59.1 s</code><br><br>
+      <img src="assets/rua/rua_unscrew_bulb_to_box.gif" width="100%" alt="uni-robot-agent 拧灯泡防掉落入盒">
+    </td>
+    <td width="50%" align="center">
+      <strong><code>XR-Harness</code></strong> · <code>11:29 → 41.0 s</code><br><br>
+      <img src="assets/xr_harness/xr_harness_unscrew_bulb_to_box.gif" width="100%" alt="XR-Harness 拧灯泡防掉落入盒">
+    </td>
+  </tr>
+</table>
 
 [uni-robot-agent 复现包](agentic_robot/B601_RS_over_RUA/README.md) · [RUA 架构报告](docs/rua_hybrid_agent.md) · [XR-Harness 复现包](agentic_robot/B601_RS_over_XR-Harness/README.md) · [XR-Harness 架构报告](docs/xr_harness_b601.md)
 
