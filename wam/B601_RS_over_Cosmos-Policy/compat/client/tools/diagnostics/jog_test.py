@@ -26,8 +26,13 @@ def main():
     args=p.parse_args()
     if not args.execute:raise SystemExit('Explicit --execute required')
     out=Path(args.output);out.mkdir(parents=True,exist_ok=False)
+    from session_lock import resolve_can_lock_path
+    can_lock_path=resolve_can_lock_path()
+    can_lock_path.parent.mkdir(parents=True,exist_ok=True)
     lock=(PROJECT_ROOT/'control.lock').open('a')
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    can_lock=can_lock_path.open('a')
+    fcntl.flock(can_lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     (out/'process.pid').write_text(str(os.getpid()))
     h=monitor=None;enabled=[];rows=[]
     result={'completed':False,'kind':'driver_only_wrist_roll_jog','model_used':False,'target_delta_deg':2.,'max_command_speed_deg_s':2.}

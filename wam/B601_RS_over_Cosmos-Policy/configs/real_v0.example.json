@@ -2,9 +2,9 @@
   "schema_version": 1,
   "profile": "b601_drawer_step18000",
   "python": "python3",
-  "endpoint": "http://127.0.0.1:8777",
-  "server_port": 8777,
-  "bundle": "/path/to/bundles/drawer_step18000",
+  "endpoint": "http://<POLICY_HOST>:<POLICY_PORT>",
+  "server_port": "<POLICY_PORT>",
+  "bundle": "<PATH_TO_EXPORTED_BUNDLE>",
   "task": "Grasp the cube into the closed top drawer",
   "checkpoint_step": 18000,
   "model_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
@@ -28,7 +28,7 @@
   "execution_horizon": 8,
   "recording_camera": {
     "enabled": true,
-    "device": "/dev/v4l/by-id/<recording-camera-by-id>",
+    "device": "<RECORDING_CAMERA_DEVICE>",
     "width": 1280,
     "height": 720,
     "fps": 30

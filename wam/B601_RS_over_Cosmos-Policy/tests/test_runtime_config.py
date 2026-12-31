@@ -80,4 +80,21 @@ class ProfileTests(unittest.TestCase):
                 self.assertIn('duration must be finite and at least 1 second',result.stderr)
                 self.assertFalse(output.exists())
 
+    def test_sanitized_example_profile_placeholder_fails_closed(self):
+        example=Path(__file__).resolve().parents[1]/'configs/real_v0.example.json'
+        with self.assertRaisesRegex(ValueError,'loopback HTTP'):
+            load_profile(example,require_model=False)
+
+    def test_loopback_validation_accepts_localhost_and_rejects_remote(self):
+        c=load_profile()
+        for good in ('http://localhost:1','http://127.0.0.1:1'):
+            with tempfile.TemporaryDirectory() as d:
+                p=Path(d)/'ok.json';p.write_text(json.dumps({**c,'endpoint':good}))
+                self.assertEqual(load_profile(p)['endpoint'],good)
+        for bad in ('http://example.com:1','https://localhost:1','http://localhost','http://<HOST>:<PORT>'):
+            with tempfile.TemporaryDirectory() as d:
+                p=Path(d)/'bad.json';p.write_text(json.dumps({**c,'endpoint':bad}))
+                with self.assertRaisesRegex(ValueError,'loopback HTTP'):
+                    load_profile(p)
+
 if __name__=='__main__':unittest.main()

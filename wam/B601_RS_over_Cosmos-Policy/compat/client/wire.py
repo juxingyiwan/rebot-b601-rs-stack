@@ -36,12 +36,13 @@ def encode_request(observation, request_id, captured_at, task=TASK, seed=1, step
                 wrist_image=encode_rgb(observation["wrist_image"]))
 
 
-def decode_request(body, *, allowed_steps=(5,)):
+def decode_request(body, *, allowed_steps=(5,), allowed_tasks=None):
     if body.get("schema") != SCHEMA:
         raise ValueError("Incompatible observation/action contract")
     if not isinstance(body.get("request_id"), str) or not 1 <= len(body["request_id"]) <= 128:
         raise ValueError("Missing request ID")
-    if body.get("task") != TASK or type(body.get("seed")) is not int or not 0 <= body["seed"] < 2**31:
+    # Keep the legacy client default; servers bind this to their loaded bundle.
+    if body.get("task") not in (allowed_tasks if allowed_tasks is not None else (TASK,)) or type(body.get("seed")) is not int or not 0 <= body["seed"] < 2**31:
         raise ValueError("Unsupported task or seed")
     if type(body.get('steps')) is not int or body['steps'] not in allowed_steps:
         raise ValueError('Unsupported denoising step count for this endpoint')
@@ -54,11 +55,10 @@ def decode_request(body, *, allowed_steps=(5,)):
                 wrist_image=decode_rgb(body["wrist_image"]))
 
 
-def validate_response(response, request_id, expected_model_sha256, adapter_version='base'):
+def validate_response(response, request_id, expected_model_sha256, adapter_version="base"):
     if (response.get("schema") != SCHEMA or response.get("request_id") != request_id
             or response.get("model_sha256") != expected_model_sha256
-            or response.get('adapter_version', 'base') != adapter_version
-            ):
+            or response.get("adapter_version", "base") != adapter_version):
         raise ValueError("Response identity/model mismatch")
     actions = np.asarray(response["actions"], dtype=np.float32)
     if actions.shape != (16, 7) or not np.isfinite(actions).all():

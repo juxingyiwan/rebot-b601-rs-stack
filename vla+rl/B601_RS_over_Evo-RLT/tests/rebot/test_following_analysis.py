@@ -2,7 +2,10 @@ import importlib.util
 from pathlib import Path
 import pytest
 
-spec=importlib.util.spec_from_file_location('following_analysis',Path(__file__).resolve().parents[2]/'scripts/hardware/analyze_hand_follow.py')
+_script = Path(__file__).resolve().parents[2]/'scripts/hardware/analyze_hand_follow.py'
+if not _script.is_file():
+    pytest.skip('lab-only scripts/hardware/analyze_hand_follow.py absent', allow_module_level=True)
+spec=importlib.util.spec_from_file_location('following_analysis', _script)
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
 
 

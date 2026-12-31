@@ -2,7 +2,7 @@
 
 # B601-RS × Cosmos Policy — QUICKSTART
 
-> **Status**: Ready (pure B601-RS patch, `19` overlay modules, `33` client modules, sanitized config templates & unit tests populated).  
+> **Status**: Ready (Base Direct Policy patch, `19` overlay modules, `33` client modules, sanitized config templates & `49` offline test suites populated).  
 > **Hardware prerequisites** (real-robot only): `lerobot_robot_seeed_b601` (`MIT`) + SocketCAN `1 Mbps` (`can0`) — see [`data/README.md`](../../data/README.md#0-hardware-driver-prerequisites).
 
 ## 1. Load Config & Clone Pinned Upstream
@@ -37,6 +37,7 @@ bash compat/run_offline_tests.sh
 ```bash
 cd "$COSMOS_REPO"
 # 1) Convert LeRobot v3.0 demos into real t+16 windows + min/max [-1, 1] stats
+#    (override --primary-camera front --wrist-camera side if not using default top/wrist)
 "$PY_SERVER" -m cosmos_policy.datasets.prepare_b601_data --help
 # 2) Cache task T5 text embeddings
 "$PY_SERVER" -m cosmos_policy.datasets.save_b601_t5_text_embeddings --help
@@ -48,23 +49,27 @@ B601_TASK=drawer "$PY_SERVER" -m cosmos_policy.experiments.robot.b601.train --he
 "$PY_SERVER" -m cosmos_policy.experiments.robot.b601.eval_offline --help
 ```
 
-## 5. Real-Robot Server / Client Launch
+## 5. Real-Robot Server / Client Launch (Matched Task Example: `drawer`)
 
 ```bash
-# Server side (GPU node): serve exported bundle on loopback HTTP (default :8777)
+export POLICY_SERVER_HOST="<POLICY_HOST>"
+export POLICY_SERVER_PORT="<POLICY_PORT>"
+
+# Server side (GPU node): serve exported bundle on loopback HTTP
 "$PY_SERVER" -m cosmos_policy.experiments.robot.b601.serve \
   --bundle "$BUNDLES_ROOT/drawer_step18000" \
   --output "$OUTPUTS_DIR/serve_drawer" \
-  --port "$POLICY_SERVER_PORT" --denoising-steps "$DENOISE_STEPS"
+  --host "$POLICY_SERVER_HOST" --port "$POLICY_SERVER_PORT" --denoising-steps "$DENOISE_STEPS"
 
 # Client side (preview resolved config first — touches no hardware):
-bash compat/run_episode_native.sh cube --print-config
+bash compat/run_episode_native.sh drawer --print-config
 
-# Optional read-only preflight before enabling motion:
-bash compat/run_episode_native.sh cube --preflight
+# Read-only preflight (default mode of run_episode_native.sh; no torque enable):
+bash compat/run_episode_native.sh drawer --preflight
 
-# Run episode (requires on-site confirmation, clear workspace, and e-stop readiness):
-B601_TOP_CAMERA=/dev/v4l/by-id/<front-camera-by-id> \
-B601_WRIST_CAMERA=/dev/v4l/by-id/<side-camera-by-id> \
-bash compat/run_episode_native.sh cube --duration 50 --robot-init-radius-rad 0.5 --robot-init-seed 42 --robot-init-variant 1
+# Authorized real-robot episode (ONLY after on-site confirmation, clear workspace & e-stop ready):
+B601_TOP_CAMERA="<FRONT_CAMERA_DEVICE>" \
+B601_WRIST_CAMERA="<SIDE_CAMERA_DEVICE>" \
+bash compat/run_episode_native.sh drawer --execute --operator-authorized \
+  --duration 50 --robot-init-radius-rad 0.5 --robot-init-seed 42 --robot-init-variant 1
 ```

@@ -73,6 +73,8 @@ def main():
                      Path("docs/B601_FINETUNING.md"), Path("cosmos_policy/config/b601_callbacks.py"),
                      Path("cosmos_policy/config/b601_epoch_trainer.py")]
     for path in adapter_paths:
+        if not path.is_file():
+            continue
         target = output / "source" / path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, target)

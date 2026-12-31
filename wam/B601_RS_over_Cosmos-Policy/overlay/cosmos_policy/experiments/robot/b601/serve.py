@@ -58,7 +58,8 @@ class ResponseCache:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--bundle", required=True)
-    parser.add_argument("--port", type=int, default=8777)
+    parser.add_argument("--host", default=os.environ.get("POLICY_SERVER_HOST", "localhost"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("POLICY_SERVER_PORT") or "0"))
     parser.add_argument("--output", required=True)
     parser.add_argument("--replay-data", help="Optional validation data for startup replay/compile checks")
     parser.add_argument("--task", help="Task from the bundle; inferred for a single-task bundle")
@@ -212,8 +213,18 @@ def main():
             except Exception as e:
                 self.respond(500, {"error": type(e).__name__ + ": " + str(e)})
 
-    print(json.dumps({"listening": f"127.0.0.1:{args.port}", **metadata}), flush=True)
-    ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
+    import ipaddress
+    if args.host != "localhost":
+        try:
+            is_loop = ipaddress.ip_address(args.host).is_loopback
+        except ValueError:
+            is_loop = False
+        if not is_loop:
+            raise SystemExit("ERROR: Policy server must bind to localhost or a loopback address.")
+    httpd = ThreadingHTTPServer((args.host, args.port), Handler)
+    bound_host, bound_port = httpd.server_address[:2]
+    print(json.dumps({"listening": f"{bound_host}:{bound_port}", **metadata}), flush=True)
+    httpd.serve_forever()
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 """Receive timestamps independent of MotorBridge's untimestamped state cache."""
 import math
+import os
 from collections import deque
 import threading
 import time
@@ -22,8 +23,9 @@ class StaleFeedback(MotorFeedbackError):
 
 
 def check_temperatures(temperatures):
-    """Keep the existing limit; invalid readings must not bypass protection."""
-    for name, value in temperatures.items():
+    """Fail closed at >= 65 C, non-finite, or RobStride uint16 wraparound readings."""
+    for name, raw in temperatures.items():
+        value = float(raw)
         if not math.isfinite(value) or value >= TEMPERATURE_LIMIT_C:
             raise MotorFeedbackError(f'{name}: motor temperature {value}°C')
 
@@ -122,7 +124,12 @@ class FeedbackMonitor:
     def __init__(self, robot, event=None):
         import can
         self.robot = robot
-        self.bus = can.Bus(channel="can0", interface="socketcan", receive_own_messages=False)
+        channel = (
+            os.environ.get("B601_CAN_CHANNEL", "").strip()
+            or getattr(getattr(robot, "config", None), "port", None)
+            or "can0"
+        )
+        self.bus = can.Bus(channel=channel, interface="socketcan", receive_own_messages=False)
         self.latest = {}
         self.error = None
         self.permanent_error = None

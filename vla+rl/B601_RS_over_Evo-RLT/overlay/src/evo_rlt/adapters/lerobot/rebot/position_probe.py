@@ -123,6 +123,9 @@ def parked_pose_check(measured, *, wrist_yaw_tolerance_deg=2.):
     return q
 
 
+from .zero_servo import ZERO_PRECISION_DEG
+
+
 def sample_check(measured, target, previous=None, *, tracking_error_deg=TRACKING_ERROR_DEG):
     q, target = np.asarray(measured, dtype=float), np.asarray(target, dtype=float)
     if q.shape != (7,) or not np.isfinite(q).all() or target.shape != (7,) or not np.isfinite(target).all():

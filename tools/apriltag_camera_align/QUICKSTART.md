@@ -2,7 +2,7 @@
 
 # AprilTag Camera Alignment — QUICKSTART
 
-> **Status**: Ready (`15` Python modules, `4` HTML UIs, `5` printable/marker assets, `128` pytest tests).
+> **Status**: Ready (`15` Python modules, `4` HTML UIs, `5` printable/marker assets, `130` pytest tests).
 
 ```bash
 cd tools/apriltag_camera_align
@@ -14,8 +14,8 @@ pip install -r requirements.txt
 python -m pytest -q
 
 # Launch web UI in paused mode so cameras remain free until requested
-# Override CAMERA_DEVICE, HOST, or PYTHON_BIN as needed
-CAMERA_DEVICE=/dev/v4l/by-id/<your-camera-by-id> ./start.sh
+# Override CAMERA_DEVICE, HOST, PORT, or PYTHON_BIN as needed
+CAMERA_DEVICE="<CAMERA_DEVICE>" HOST="<HOST>" PORT="<PORT>" ./start.sh
 
 # Gracefully stop the server and release the camera
 ./stop.sh

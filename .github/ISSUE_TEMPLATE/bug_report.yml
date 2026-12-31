@@ -9,7 +9,8 @@ body:
       label: Package / Track
       options:
         - vla+rl/B601_RS_over_Evo-RLT
-        - agentic_robot/B601_RS_over_RUA
+        - rua/B601_RS_over_uni-robot-agent
+        - rua/B601_RS_over_XR-Harness
         - wam/B601_RS_over_Cosmos-Policy
         - wam/B601_RS_over_FastWAM
         - vla/B601_RS_over_Wall-OSS-0.5

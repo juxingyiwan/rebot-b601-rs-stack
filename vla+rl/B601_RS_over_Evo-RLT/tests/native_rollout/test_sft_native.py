@@ -206,6 +206,7 @@ def test_original_terminal_commands_remain_supported(line,monkeypatch):
 
 
 def test_original_lerobot_cli_parses_and_reaches_restored_adapter(monkeypatch):
+    import os
     from pathlib import Path
     from lerobot.scripts import lerobot_rollout
     captured=[]
@@ -213,7 +214,7 @@ def test_original_lerobot_cli_parses_and_reaches_restored_adapter(monkeypatch):
         mod.validate_config(cfg);captured.append(cfg)
     root=Path(mod.PROJECT_ROOT)
     args=['lerobot-rollout','--strategy.type=base','--inference.type=sync',
-        '--policy.path='+str(Path.home()/'.cache/evo-rlt/models/cube2box_pi05_sft_step001600'),
+        '--policy.path='+os.environ.get('EVO_RLT_PI05_CHECKPOINT', '<PATH_TO_CHECKPOINT>'),
         '--policy.device=cuda','--policy.dtype=bfloat16','--robot.type=seeed_b601_rs_follower',
         '--robot.id=follower1','--robot.port=can0','--robot.can_adapter=socketcan',
         '--robot.calibration_dir='+str(root/'assets/calibration/b601_rs_rebot102/follower1'),
@@ -228,7 +229,10 @@ def test_original_lerobot_cli_parses_and_reaches_restored_adapter(monkeypatch):
 def test_documented_bash_command_parses_unchanged_in_original_cli(monkeypatch):
     import subprocess
     from lerobot.scripts import lerobot_rollout
-    text=(mod.PROJECT_ROOT/'docs/cube2box.md').read_text()
+    doc_path = mod.PROJECT_ROOT/'docs/cube2box.md'
+    if not doc_path.is_file():
+        pytest.skip("lab-only docs/cube2box.md absent")
+    text=doc_path.read_text()
     section=text.split('### 实验机检验 SFT',1)[1]
     command=section.split('```bash',1)[1].split('```',1)[0].strip()
     assert '\\\n' not in command and 'conda activate lerobot' in command

@@ -15,9 +15,13 @@ export EVO_RLT_UPSTREAM_URL="${EVO_RLT_UPSTREAM_URL:-https://github.com/MINT-SJT
 export EVO_RLT_UPSTREAM_COMMIT="${EVO_RLT_UPSTREAM_COMMIT:-43ae17afc9a4eeac9d844a3aeafa5950b6c67a9d}"
 
 # Unified Python environment (Python 3.12 + conda-forge ffmpeg>=7,<8)
-export CONDA_ROOT="${CONDA_ROOT:-$(conda info --base 2>/dev/null || echo /opt/conda)}"
+export CONDA_ROOT="${CONDA_ROOT:-$(conda info --base 2>/dev/null || true)}"
 export ENV_NAME="${ENV_NAME:-evo-rlt}"
-export PY_EVO_RLT="${PY_EVO_RLT:-$CONDA_ROOT/envs/$ENV_NAME/bin/python}"
+if [ -n "${CONDA_ROOT}" ]; then
+  export PY_EVO_RLT="${PY_EVO_RLT:-$CONDA_ROOT/envs/$ENV_NAME/bin/python}"
+else
+  export PY_EVO_RLT="${PY_EVO_RLT:-$(command -v python3 || command -v python)}"
+fi
 
 # Hardware interfaces (dual-CAN SocketCAN @ 1 Mbps)
 export CAN_FOLLOWER="${CAN_FOLLOWER:-can0}"

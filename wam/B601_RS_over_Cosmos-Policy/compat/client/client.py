@@ -19,8 +19,8 @@ PROFILE = load_profile()
 MODEL_SHA = PROFILE['model_sha256']
 TASK = PROFILE['task']
 ADAPTER_VERSION = os.environ.get('B601_ADAPTER_VERSION', 'base')
-TOP = os.environ.get("B601_TOP_CAMERA", "/dev/v4l/by-id/<front-camera-by-id>")
-WRIST = os.environ.get("B601_WRIST_CAMERA", "/dev/v4l/by-id/<side-camera-by-id>")
+TOP = os.environ.get("B601_TOP_CAMERA", "")
+WRIST = os.environ.get("B601_WRIST_CAMERA", "")
 _transport=threading.local()
 
 

@@ -59,11 +59,15 @@ def main():
         parser.error('Run in the on-site operator terminal; calibration requires interactive pose confirmation.')
     logging.basicConfig(level=logging.INFO)
     root = Path(__file__).resolve().parents[2]
-    with (root / 'control.lock').open('a') as lock:
+    from session_lock import resolve_can_lock_path
+    can_lock_path = resolve_can_lock_path(args.port)
+    can_lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with (root / 'control.lock').open('a') as lock, can_lock_path.open('a') as can_lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(can_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            parser.error('The Cosmos client currently holds control.lock; stop it before calibration.')
+            parser.error('Another B601 process currently holds the CAN/control lock; stop it before calibration.')
         robot = CalibrationOnlyFollower(SeeedB601RSFollowerConfig(
             port=args.port, can_adapter='socketcan', id=args.robot_id,
             cameras={}, disable_torque_on_disconnect=True,

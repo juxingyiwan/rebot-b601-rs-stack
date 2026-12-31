@@ -2,19 +2,19 @@
 
 # B601-RS × Evo-RLT
 
-> **Status**: `Available` (sanitized patch, overlay, scripts, config templates & unit tests populated)  
+> **Status**: `Available` (sanitized patch, overlay, scripts, config templates, fail-closed safety guardrails & unit tests populated)  
 > Upstream baseline: [`MINT-SJTU/Evo-RLT`](https://github.com/MINT-SJTU/Evo-RLT) (`main` @ `43ae17afc9a4eeac9d844a3aeafa5950b6c67a9d`)
 
-Real-robot offline-to-online reinforcement learning adaptation for **Seeed ReBot B601-RS**, covering:
+Real-robot **Iterative Offline-to-Online HIL-RL** adaptation for the encoder-zeroed **Seeed ReBot B601-RS** (**6-DoF arm + 1-DoF gripper, 7-D action**). Every round separates dual-CAN HIL corrective data collection (`model_updates_during_recording=False`), offline iterative re-training (pure offline Stage 4 Chunk AC + sparse `0/1` terminal reward), and **`0%`-HIL fully autonomous evaluation**:
 
-1. **`Cube2Box`** (`pi0.5` SFT → RL-Token → Transition Cache → Offline Chunk AC → Dual-CAN HIL Online Replay → clean 50:50 mixed AC, **`3/10 → 7/10`** in Exp Group 2).
-2. **`ScrewBulb`** (`Wall-OSS-0.5` chunk-anchor relative arm actions + absolute gripper, lazy inference tokenization, `Wall-OSS-0.5` SFT **`8/10`** → Evo-RLT HIL `r01` **`10/10`** with `10` online HIL episodes, contact-safe manipulation analysis).
+1. **`Cube2Box`** (historical task alias for `"Grasp the cube to the bowl"`): `pi0.5` SFT → RL-Token → Transition Cache → Offline Chunk AC → Dual-CAN HIL collection (`rtc=true`) → clean `50:50` mixed AC → **`0%`-HIL autonomous eval `3/10 → 7/10`** (`n=10`, Exp G2).
+2. **`ScrewBulb`** (`"Unscrew the light bulb"`): `Wall-OSS-0.5` chunk-anchor relative arm actions + absolute gripper, unconditional lazy inference tokenization (`30 Hz` intra-chunk cadence, **`rtc=false`**, `~11.4 Hz` effective closed-loop rate), `10` HIL corrective episodes → **`0%`-HIL autonomous eval `10/10`** (`r01`, `n=10` pilot; no HIL-DAgger baseline) vs **`8/10`** (`Wall-OSS-0.5` SFT).
 
 Technical reports: [Evo-RLT Deep Dive](../../docs/evo_rlt_deep_dive.md) · [ScrewBulb Contact Mechanics](../../docs/evo_rlt_screw_bulb_mechanics.md)
 
-## Real-Robot HIL Demonstrations
+## Real-Robot HIL Collection Videos
 
-| `Cube2Box` HIL (Exp G2 `r02`, `1.5×`) | `ScrewBulb` HIL (`r01`, `3×`) |
+| `Cube2Box` HIL Collection (Exp G2 `r02`, `1.5×`) | `ScrewBulb` HIL Collection (`r01`, `3×`) |
 | :---: | :---: |
 | ![Evo-RLT Cube2Box HIL](../../assets/evo_rlt/evo_rlt_cube2box_hil.gif) | ![Evo-RLT ScrewBulb HIL](../../assets/evo_rlt/evo_rlt_screw_bulb_hil.gif) |
 
@@ -22,9 +22,9 @@ Technical reports: [Evo-RLT Deep Dive](../../docs/evo_rlt_deep_dive.md) · [Scre
 
 | Goal | Document |
 | --- | --- |
-| Full experimental results, ablations & systems fixes | [`docs/evo_rlt_deep_dive.md`](../../docs/evo_rlt_deep_dive.md) |
-| Contact-safe CAD schematics & wrench telemetry | [`docs/evo_rlt_screw_bulb_mechanics.md`](../../docs/evo_rlt_screw_bulb_mechanics.md) |
-| Planned upstream diff & overlay contract | [`patches/PATCH_MANIFEST.md`](patches/PATCH_MANIFEST.md) |
+| Full experimental results, ablations, systems fixes & restored guardrails | [`docs/evo_rlt_deep_dive.md`](../../docs/evo_rlt_deep_dive.md) |
+| Contact-safe CAD schematics & uncompensated torque-proxy diagnostics | [`docs/evo_rlt_screw_bulb_mechanics.md`](../../docs/evo_rlt_screw_bulb_mechanics.md) |
+| Upstream diff & overlay contract | [`patches/PATCH_MANIFEST.md`](patches/PATCH_MANIFEST.md) |
 | Sequential command checklist | [`QUICKSTART.md`](QUICKSTART.md) |
 
 ## Package Layout
@@ -46,10 +46,10 @@ vla+rl/B601_RS_over_Evo-RLT/
 ├── configs/                   # Sanitized driver limits & Cube2Box/ScrewBulb example plans
 ├── scripts/
 │   └── install_overlay.sh     # Idempotent apply / --check / --revert installer
-└── tests/                     # 60 hardware-free tests (rlt/, rebot/, native_rollout/)
+└── tests/                     # 60 hardware-free test modules (rlt/, rebot/, native_rollout/)
 ```
 
 ## Safety Redlines
 
-- Complete offline validation before connecting physical hardware.
-- Keep `can0` (follower) and `can1` (leader) unactuated until explicit on-site operator confirmation and e-stop readiness.
+- Complete offline validation before connecting physical hardware (`B601_CAN_LOCK_PATH` coordinates exclusive CAN access).
+- Keep `can0` (follower) and `can1` (isomorphic RS leader) unactuated until explicit on-site operator confirmation and e-stop readiness.

@@ -1,8 +1,8 @@
 {
   "schema": "evo-rlt.dual-can-recording-plan.v1",
   "policy_path": "runs/cube2box/active/policy_current",
-  "vla_path": "~/.cache/evo-rlt/models/cube2box_pi05_sft_step001600",
-  "rl_token_path": "~/.cache/evo-rlt/models/cube2box_rlt_encoder_v2_step060000",
+  "vla_path": "<PATH_TO_VLA_CHECKPOINT>",
+  "rl_token_path": "<PATH_TO_RL_TOKEN_CHECKPOINT>",
   "setup_json": "configs/hardware/dual_rebot_record.json",
   "manual_profile": "configs/hardware/dual_rebot_deflection_pending.json",
   "data_root": "runs/cube2box/active",

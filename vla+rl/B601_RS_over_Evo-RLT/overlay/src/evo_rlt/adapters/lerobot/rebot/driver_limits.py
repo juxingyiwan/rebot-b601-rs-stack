@@ -63,6 +63,9 @@ def validate_mit(policy,joint,inner,args,kwargs):
     state=inner.get_state()
     if state is None or not all(math.isfinite(x) for x in (state.pos,state.vel)):raise CommandRejected('Missing native state for common torque guard')
     estimated=kp*(position-state.pos)+kd*(velocity-state.vel)+ff
+    bound=policy['firmware_limit_torque_nm'][joint]
+    if abs(ff)>bound or abs(estimated)>bound:
+        raise CommandRejected(f'{joint}: estimated P+D+FF {estimated:.6g} Nm exceeds common follower limit {bound:g} Nm')
     return estimated
 
 def read_parameters(channel):

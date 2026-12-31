@@ -106,7 +106,7 @@ class ShutdownTests(unittest.TestCase):
         self.assertFalse(result['ok'])
         self.assertFalse(result['zero_verified'])
         self.assertTrue(result['disconnected'])
-        self.assertFalse(getattr(robot, '_native_home_inhibited', False))
+        self.assertTrue(bool(getattr(robot, '_native_home_inhibited', False)))
         robot.safe_zero.assert_called_once_with(exit_on_complete=False)
         self.assertEqual(sum(k=='disable' for k,_ in calls),7)
         bus.close.assert_called_once()
@@ -116,9 +116,9 @@ class ShutdownTests(unittest.TestCase):
         robot.safe_zero=Mock(wraps=robot.safe_zero)
         robot._native_home_inhibited='prior startup home failed'
         result=self.run_reset(robot)
-        self.assertTrue(result['ok'])
+        self.assertFalse(result['ok'])
         self.assertTrue(result['disconnected'])
-        robot.safe_zero.assert_called_once_with(exit_on_complete=False)
+        robot.safe_zero.assert_not_called()
         self.assertEqual(sum(k=='disable' for k,_ in calls),7)
         robot2,_,calls2=self.make_robot()
         robot2._emergency_disable_requested=True

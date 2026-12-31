@@ -5,7 +5,8 @@ ROOT="$PWD"
 PYTHON_BIN="${PYTHON_BIN:-$ROOT/.venv/bin/python}"
 if [[ ! -x "$PYTHON_BIN" ]]; then PYTHON_BIN="python3"; fi
 CAMERA_DEVICE="${CAMERA_DEVICE:-0}"
-HOST="${HOST:-127.0.0.1}"
+HOST="${HOST:-localhost}"
+PORT="${PORT:-0}"
 print_web_urls() {
   "$PYTHON_BIN" - "$pid" <<'PY'
 import ipaddress
@@ -23,8 +24,13 @@ def option(name, default):
             value = arg.split('=', 1)[1]
     return value
 
-host, port = option('--host', '127.0.0.1'), option('--port', '8080')
-if host == '0.0.0.0':
+host, port = option('--host', 'localhost'), option('--port', '0')
+is_unspecified = False
+try:
+    is_unspecified = ipaddress.ip_address(host).is_unspecified
+except ValueError:
+    is_unspecified = False
+if is_unspecified:
     result = subprocess.run(['hostname', '-I'], text=True, capture_output=True, timeout=3)
     addresses = []
     for candidate in result.stdout.split():
@@ -37,7 +43,7 @@ if host == '0.0.0.0':
     print('Current network addresses (the IP may change after reconnecting):')
     for address in addresses:
         print(f'  http://{address}:{port}')
-    print(f'On the experiment machine: http://127.0.0.1:{port}')
+    print(f'On the experiment machine: http://localhost:{port}')
 else:
     address = f'[{host}]' if ':' in host else host
     print(f'Web address: http://{address}:{port}')
@@ -54,7 +60,7 @@ if [[ -f data/server.pid ]]; then
     exit 0
   fi
 fi
-nohup "$PYTHON_BIN" -u "$ROOT/apriltag_align_live.py" --camera "$CAMERA_DEVICE" --host "$HOST" --start-paused --dual-image-reference "$@" >logs/server.log 2>&1 </dev/null 9>&- &
+nohup "$PYTHON_BIN" -u "$ROOT/apriltag_align_live.py" --camera "$CAMERA_DEVICE" --host "$HOST" --port "$PORT" --start-paused --dual-image-reference "$@" >logs/server.log 2>&1 </dev/null 9>&- &
 pid=$!
 echo "$pid" > data/server.pid
 sleep 2

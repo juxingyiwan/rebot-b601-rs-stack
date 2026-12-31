@@ -31,8 +31,13 @@ def main():
     args = parser.parse_args()
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=False)
+    from session_lock import resolve_can_lock_path
+    can_lock_path = resolve_can_lock_path()
+    can_lock_path.parent.mkdir(parents=True, exist_ok=True)
     control_lock = (PROJECT_ROOT/"control.lock").open("a")
     fcntl.flock(control_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    can_lock = can_lock_path.open("a")
+    fcntl.flock(can_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     (output/"process.pid").write_text(str(os.getpid()))
     hardware, monitor, executor = None, None, None
     enabled = []

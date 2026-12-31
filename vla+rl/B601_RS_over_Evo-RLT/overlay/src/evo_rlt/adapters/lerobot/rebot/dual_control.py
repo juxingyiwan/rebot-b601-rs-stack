@@ -182,7 +182,9 @@ class B601ArmRuntime:
     def _validate_measured(self, physical):
         from .driver_limits import normalize_measured_boundary
         measured = normalize_measured_boundary(vector(physical), self.limits)
-        return np.clip(measured, self.limits[:, 0], self.limits[:, 1])
+        if np.any(measured < self.limits[:, 0]) or np.any(measured > self.limits[:, 1]):
+            raise ValueError('Measured pose outside registered arm limits')
+        return measured
 
     def snapshot(self):
         self._owner()
@@ -230,8 +232,14 @@ class B601ArmRuntime:
         return dict(committed=epoch, applied_monotonic=time.monotonic())
 
     def _validate_tracking(self, target, measured):
-        observed=vector(measured)
-        return (vector(target)-observed).tolist()
+        observed=vector(measured);limits=np.asarray(POSITION_TRACKING_LIMIT_DEG);error=target-observed
+        if np.any(np.abs(error)>limits):
+            self.robot.sft_home.emit('runtime_tracking_rejected',runtime_role=self.role,
+                target_physical_deg=vector(target).tolist(),measured_physical_deg=observed.tolist(),
+                error_deg=error.tolist(),limits_deg=limits.tolist(),
+                joints=[JOINTS[i] for i in np.flatnonzero(np.abs(error)>limits)])
+            raise CommandRejected('Runtime position tracking error exceeded commissioning bound')
+        return error.tolist()
 
     def _send(self, target, mode):
         measured = self.snapshot()['physical']
@@ -271,13 +279,16 @@ class DualRebotControl:
     """
     def __init__(self, session, *, max_speed_deg_s=None, alignment_tolerance_deg=None,
                  event=None, policy_sync_leader=True):
-        tolerance = (np.asarray([10.]*6+[30.]) if alignment_tolerance_deg is None
-                     else np.broadcast_to(np.asarray(alignment_tolerance_deg,dtype=float),(7,)).copy())
-        if ((max_speed_deg_s is not None and (not math.isfinite(max_speed_deg_s) or max_speed_deg_s <= 0))
-                or not np.isfinite(tolerance).all() or np.any(tolerance<=0)):
-            raise ValueError('Invalid speed/alignment bounds')
         if type(policy_sync_leader) is not bool:
             raise ValueError('policy_sync_leader must be boolean')
+        if max_speed_deg_s is None and policy_sync_leader:
+            max_speed_deg_s = 20.
+        tolerance = (np.asarray([2.]*6+[5.]) if alignment_tolerance_deg is None
+                     else np.broadcast_to(np.asarray(alignment_tolerance_deg,dtype=float),(7,)).copy())
+        if (max_speed_deg_s is not None and (not math.isfinite(max_speed_deg_s) or not 0 < max_speed_deg_s <= 40)):
+            raise ValueError('Invalid commissioning speed bound')
+        if (not np.isfinite(tolerance).all() or np.any(tolerance<=0) or np.any(tolerance>5)):
+            raise ValueError('Invalid commissioning alignment bounds')
         self.session = session
         self.emit = event if event is not None else lambda *args, **kwargs: None
         self._clip_notice_shown = False
@@ -342,19 +353,26 @@ class DualRebotControl:
         outside=np.flatnonzero(delta>self.alignment_tolerance)
         if len(outside):
             detail=', '.join(f'{JOINTS[i]}={delta[i]:.3f}>{self.alignment_tolerance[i]:.3f}deg' for i in outside)
-            logging.getLogger(__name__).warning('Arms alignment lag at handoff (continuing): %s', detail)
+            raise CommandRejected('Arms not aligned for handoff; controlled re-alignment is required: '+detail)
 
     def _position_tracking(self,snapshots):
-        """Compute per-owner tracking difference for telemetry."""
+        """Use the existing owner bounds against its last committed goal."""
         errors={}
         for role,s in snapshots.items():
             target=vector(s['commanded_physical']);measured=vector(s['physical'])
-            errors[role]=(target-measured).tolist()
+            error=target-measured;errors[role]=error.tolist()
+            outside=np.flatnonzero(np.abs(error)>POSITION_TRACKING_LIMIT_DEG)
+            if len(outside):
+                self.emit('position_tracking_rejected',runtime_role=role,
+                    target_physical_deg=target.tolist(),measured_physical_deg=measured.tolist(),
+                    error_deg=error.tolist(),limits_deg=list(POSITION_TRACKING_LIMIT_DEG),
+                    joints=[JOINTS[i] for i in outside])
+                raise CommandRejected(f'{role}: runtime position tracking error exceeded existing owner bound')
         return errors
 
     def _handoff_snapshots(self):
-        """Wait briefly for dynamic lag, then proceed cleanly."""
-        deadline=time.monotonic()+.2
+        """Hold committed goals while dynamic lag settles; never move to align."""
+        deadline=time.monotonic()+2.;waiting=False
         while True:
             snapshots=self._snapshots()
             if self.mode=='position':self._position_tracking(snapshots)
@@ -363,10 +381,13 @@ class DualRebotControl:
             gap=np.abs((vector(snapshots['leader']['physical'])
                         -vector(snapshots['follower']['physical']))-expected_offset)
             if np.all(gap<=self.alignment_tolerance):
+                if waiting:self.emit('handoff_alignment_settled',measured_gap_deg=gap.tolist())
                 return snapshots
-            if time.monotonic()>=deadline:
-                self._aligned(snapshots, expected_offset=expected_offset)
-                return snapshots
+            if time.monotonic()>=deadline:self._aligned(snapshots, expected_offset=expected_offset)
+            if not waiting:
+                self.emit('handoff_alignment_wait',measured_gap_deg=gap.tolist(),
+                    tolerance_deg=self.alignment_tolerance.tolist(),timeout_s=2.,targets_unchanged=True)
+                waiting=True
             time.sleep(.02)
 
     def _command(self, physical, *, manual, targets=None):
@@ -439,7 +460,16 @@ class DualRebotControl:
                                           -self.max_speed*dt, self.max_speed*dt)
 
     def _manual_following_target(self,desired,measured,now):
-        return np.clip(vector(desired),self.limits[:,0],self.limits[:,1])
+        if self.max_speed is None:
+            return np.clip(vector(desired),self.limits[:,0],self.limits[:,1])
+        measured=vector(measured);desired=vector(desired)
+        dt=min(max(now-self.last_update,0.),.05);step=self.max_speed*dt
+        following_room=np.array([4.]*6+[12.])
+        low=np.maximum.reduce([self.limits[:,0],self.last_target-step,measured-following_room])
+        high=np.minimum.reduce([self.limits[:,1],self.last_target+step,measured+following_room])
+        if np.any(low>high):
+            raise CommandRejected('No safe intersection of manual velocity, joint and tracking envelopes')
+        return np.clip(desired,low,high)
 
     def send_policy_action(self, action):
         def send():

@@ -5,6 +5,6 @@
   "checkpoint_step": 18000,
   "model_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
   "output_prefix": "grasp_cube_to_bowl",
-  "endpoint": "http://127.0.0.1:8779",
-  "server_port": 8779
+  "endpoint": "http://<POLICY_HOST>:<POLICY_PORT>",
+  "server_port": "<POLICY_PORT>"
 }

@@ -484,3 +484,41 @@ def test_degenerate_sub_8px_quads_rejected_as_pair_too_small(tmp_path):
     assert tracker.state["valid"] is False
     assert tracker.state["can_record"] is False
     assert tracker.state["quality"]["min_edge_px"] < tracker.state["quality"]["required_min_edge_px"]
+
+
+def test_intrinsics_path_isolates_non_hd_resolutions(tmp_path):
+    tracker = Tracker(
+        parse_args(
+            [
+                "--camera",
+                "/dev/intr-iso",
+                "--data-dir",
+                str(tmp_path),
+                "--start-paused",
+                "--dual-image-reference",
+            ]
+        )
+    )
+    hd_path = tracker.intrinsics_path([1280, 720])
+    vga_path = tracker.intrinsics_path([640, 480])
+    assert hd_path.parent == vga_path.parent
+    assert hd_path.name.endswith(".json") and "_1280x720" not in hd_path.name
+    assert vga_path.name.endswith("_640x480.json")
+    assert vga_path != hd_path
+
+
+def test_pair_image_reference_resets_history_on_geometry_switch():
+    from pair_image_reference import PairImageReference
+
+    ref = PairImageReference(min_edge_px=12.0, tolerance_px=3.0)
+    frame = np.full((720, 1280, 3), 255, np.uint8)
+    corners = [np.asarray(p, np.float32).reshape(1, 4, 2) for p in REFERENCE]
+    ids = np.zeros((2, 1), np.int32)
+    for i in range(12):
+        ref.process(frame, corners, ids, 0, now=1.0 + i * 0.05, geometry="corners")
+    assert len(ref.history) == 12
+    assert ref.previous is not None
+
+    ref.process(frame, corners, ids, 0, now=1.65, geometry="bounds")
+    assert len(ref.history) == 1
+

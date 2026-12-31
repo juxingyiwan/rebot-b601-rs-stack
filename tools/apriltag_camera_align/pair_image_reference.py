@@ -74,6 +74,7 @@ class PairImageReference:
         self.history.clear()
         self.previous = None
         self.last_time = None
+        self._last_geometry = None
         self.partial.reset()
 
     def reference_for_capture(self):
@@ -103,6 +104,12 @@ class PairImageReference:
         return jitter, bool(stable)
 
     def process(self, frame, corners, ids, tag_id, now, reference=None, geometry='corners'):
+        if self._last_geometry is not None and self._last_geometry != geometry:
+            self.history.clear()
+            self.previous = None
+            self.last_time = None
+            self.partial.reset()
+        self._last_geometry = geometry
         found = [] if ids is None else np.asarray(ids).reshape(-1).tolist()
         current = [np.asarray(corners[i], float).reshape(4, 2) for i, value in enumerate(found) if value == tag_id]
         current, estimated = self.partial.update(frame, current, now)

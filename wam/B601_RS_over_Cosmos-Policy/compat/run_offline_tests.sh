@@ -15,6 +15,7 @@ if [ ! -x "$PY_CLIENT" ]; then
   exit 1
 fi
 
+B601_CLIENT_CONFIG="$TEST_DIR/fixtures/real_v0.test.json" \
 PYTHONPATH="$CLIENT_DIR:$TEST_DIR${COSMOS_REPO:+:$COSMOS_REPO}" \
   CUDA_VISIBLE_DEVICES='' \
   "$PY_CLIENT" -m pytest -q "$TEST_DIR"

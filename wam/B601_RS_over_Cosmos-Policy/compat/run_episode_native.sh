@@ -16,11 +16,11 @@ case "$TASK" in
   pen|pick_pen) TASK_FILE="pick_pen"; shift ;;
   drawer|closed_top_drawer) TASK_FILE="closed_top_drawer"; shift ;;
   -h|--help)
-    echo "Usage: bash compat/run_episode_native.sh {cube|pen|drawer} [--print-config|--preflight|--execute] [episode.py options]"
+    echo "Usage: bash compat/run_episode_native.sh {cube|pen|drawer} [--print-config|--preflight|--execute --operator-authorized] [episode.py options]"
     exit 0
     ;;
   *)
-    echo "Usage: bash compat/run_episode_native.sh {cube|pen|drawer} [--print-config|--preflight|--execute] [episode.py options]" >&2
+    echo "Usage: bash compat/run_episode_native.sh {cube|pen|drawer} [--print-config|--preflight|--execute --operator-authorized] [episode.py options]" >&2
     exit 2
     ;;
 esac
@@ -60,7 +60,8 @@ ROBOT_INIT_TARGET_TOLERANCE_DEG="${ROBOT_INIT_TARGET_TOLERANCE_DEG:-1.5}"
 ROBOT_INIT_SETTLE_TIMEOUT_S="${ROBOT_INIT_SETTLE_TIMEOUT_S:-10}"
 
 PRINT_ONLY=0
-RUN_MODE=""
+RUN_MODE="--preflight"
+OPERATOR_AUTHORIZED=0
 OUTPUT_DIR="${OUTPUT_DIR:-}"
 EXTRA_ARGS=()
 i=0
@@ -70,6 +71,7 @@ while [ "$i" -lt "${#args[@]}" ]; do
   case "$arg" in
     --print-config) PRINT_ONLY=1 ;;
     --preflight|--execute) RUN_MODE="$arg" ;;
+    --operator-authorized) OPERATOR_AUTHORIZED=1 ;;
     --output)
       i=$((i + 1))
       OUTPUT_DIR="${args[$i]:-}"
@@ -79,6 +81,11 @@ while [ "$i" -lt "${#args[@]}" ]; do
   esac
   i=$((i + 1))
 done
+
+if [ "$PRINT_ONLY" -eq 0 ] && [ "$RUN_MODE" = "--execute" ] && [ "$OPERATOR_AUTHORIZED" -ne 1 ]; then
+  echo "ERROR: --execute on physical B601-RS hardware requires --operator-authorized." >&2
+  exit 2
+fi
 
 if [ -z "$OUTPUT_DIR" ]; then
   OUTPUT_DIR="${OUTPUTS_DIR}/rollouts/${TASK_FILE}_$(date +%Y%m%d_%H%M%S)"

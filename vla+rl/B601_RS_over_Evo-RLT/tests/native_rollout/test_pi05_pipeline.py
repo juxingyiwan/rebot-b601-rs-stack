@@ -22,7 +22,7 @@ def test_real_pi05_native_rollout_on_simulated_hardware(monkeypatch):
     from evo_rlt.adapters.lerobot import sft_rollout as mod
     from evo_rlt.adapters.lerobot.rebot import native_policy_robot as native
     from evo_rlt.adapters.lerobot.rebot.dual_control import KEYS,action_to_physical
-    checkpoint=Path.home()/'.cache/evo-rlt/models/cube2box_pi05_sft_step001600'
+    checkpoint=Path(os.environ.get('EVO_RLT_PI05_CHECKPOINT', '<PATH_TO_CHECKPOINT>'))
     cameras={name:dict(type='opencv',index_or_path='/dev/video'+str(i),width=640,height=480,fps=30,fourcc='MJPG') for i,name in enumerate(['front','side'])}
     argv=['lerobot-rollout','--strategy.type=base','--inference.type=sync',
         '--policy.path='+str(checkpoint),'--policy.device=cuda','--policy.dtype=bfloat16',

@@ -9,6 +9,7 @@ import hashlib
 import json
 import logging
 import math
+import os
 from pathlib import Path
 import secrets
 import signal
@@ -183,13 +184,9 @@ class Tracker:
             return self.custom_calibration[self.source]
         key = camera_key(self.source)
         size = list(image_size or (self.context['image_size'] if self.context else self.requested_resolution))
-        default_path = self.data / 'calibration' / f'{key}.json'
         if size == [1280, 720]:
-            return default_path
-        res_path = self.data / 'calibration' / f'{key}_{size[0]}x{size[1]}.json'
-        if for_write or res_path.exists():
-            return res_path
-        return default_path
+            return self.data / 'calibration' / f'{key}.json'
+        return self.data / 'calibration' / f'{key}_{size[0]}x{size[1]}.json'
 
     def goal_path(self, image_size=None):
         size = list(image_size or (self.context['image_size'] if self.context else self.requested_resolution))
@@ -877,8 +874,8 @@ def parse_args(argv=None):
     p.add_argument('--environment-layout', default=str(ROOT / 'environment_layout.json'))
     p.add_argument('--environment-overlay', action='store_true', help='Enable legacy multi-marker reference overlay')
     p.add_argument('--start-paused', action='store_true', help='Serve the page without opening a camera until requested')
-    p.add_argument('--host', default='127.0.0.1')
-    p.add_argument('--port', type=int, default=8080)
+    p.add_argument('--host', default=os.environ.get('APRILTAG_HOST', 'localhost'))
+    p.add_argument('--port', type=int, default=int(os.environ.get('APRILTAG_PORT') or '0'))
     p.add_argument('--hfov-deg', type=float, default=70)
     p.add_argument('--position-tolerance-mm', type=float, default=5)
     p.add_argument('--rotation-tolerance-deg', type=float, default=2)
@@ -919,7 +916,8 @@ def main():
     http.start()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: tracker.stop.set())
-    print(f'AprilTag alignment: http://{args.host}:{args.port} | camera={tracker.source}', flush=True)
+    bound_port = getattr(server, 'effective_port', args.port)
+    print(f'AprilTag alignment: http://{args.host}:{bound_port} | camera={tracker.source}', flush=True)
     try:
         while not tracker.stop.wait(.5):
             if not worker.is_alive() or not http.is_alive():

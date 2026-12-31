@@ -7,7 +7,7 @@ Contributions that improve reproducibility, real-robot safety, documentation cla
 Follow [REPO_SPEC.md](REPO_SPEC.md) for all structural and licensing rules:
 
 - **Upstream isolation**: never commit upstream forks directly. Clone pinned upstream commits into `<package>/native/` (gitignored), store minimal upstream diffs in `patches/*.patch` with a per-file table in `patches/PATCH_MANIFEST.md`, and put new code in `overlay/` or `compat/`.
-- **Naming**: place adaptation packages under the appropriate paradigm bucket (`vla+rl/`, `agentic_robot/`, `wam/`, `vla/`, `tools/`) using `B601_RS_over_<Target>/`.
+- **Naming**: place adaptation packages under the appropriate paradigm bucket (`vla+rl/`, `rua/`, `wam/`, `vla/`, `tools/`) using `B601_RS_over_<Target>/`.
 - **Single config entry**: centralize environment overrides in `config.sh` using `${VAR:-default}` syntax.
 - **Executable scripts & LF line endings**: `.gitattributes` enforces LF across text files; mark all new `.sh` scripts executable (`git update-index --chmod=+x path/to/script.sh`). Shell launchers target Linux (`readlink -f`, `/proc/<pid>`).
 - **Sanitized templates only**: commit `*.example.json` / `*.example.toml` placeholders; never commit weights, datasets, `.mp4` videos, `.whl` files, logs, host paths, private IPs, motor UIDs, USB serials, or credentials.

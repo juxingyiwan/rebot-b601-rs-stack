@@ -82,7 +82,11 @@ def main():
     if args.execute and not sys.stdin.isatty():raise SystemExit('Run --execute in the on-site operator terminal')
     out=Path(args.output).resolve();out.mkdir(parents=True,exist_ok=False)
     root=Path(__file__).resolve().parent
+    from session_lock import resolve_can_lock_path
+    can_lock_path=resolve_can_lock_path()
+    can_lock_path.parent.mkdir(parents=True,exist_ok=True)
     lock=(root/'control.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    can_lock=can_lock_path.open('a');fcntl.flock(can_lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     (out/'process.pid').write_text(str(os.getpid()))
     from demo_protocol import PROTOCOL, snapshot_environment, finalize_demo
     metadata=dict(demo_protocol=PROTOCOL,checkpoint_step=load_profile()['checkpoint_step'],robot_init=validate_robot_init(vars(args)),save_wam_video=args.save_wam_video,wam_denoising_steps=args.wam_denoising_steps,wam_video_fps=args.wam_video_fps,model_sha256=MODEL_SHA,adapter_version=ADAPTER_VERSION,task=TASK,duration_limit_s=args.duration,

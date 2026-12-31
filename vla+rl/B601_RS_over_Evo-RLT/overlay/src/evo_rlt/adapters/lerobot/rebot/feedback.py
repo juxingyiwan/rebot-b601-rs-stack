@@ -12,6 +12,10 @@ from .zero_servo import corrected_gripper_torque
 from .driver_limits import load as _driver_limits
 TEMPERATURE_LIMIT_C = _driver_limits()['temperature_limit_c']
 RAW_FRAME_LIMIT = 512
+UNSIGNED_INT16_NEG_MIN_C = 3276.8
+UNSIGNED_INT16_MAX_C = 6553.6
+_SENTINEL_GLITCH_STREAK = 0
+_MAX_SENTINEL_GLITCH_STREAK = 5
 
 
 class MotorFeedbackError(RuntimeError):
@@ -22,10 +26,34 @@ class StaleFeedback(MotorFeedbackError):
     """Timing fault; policy stays stopped even if shutdown feedback recovers."""
 
 
+def _is_sentinel_temp(value):
+    return UNSIGNED_INT16_NEG_MIN_C <= value <= UNSIGNED_INT16_MAX_C
+
+
+def filter_temperatures(temperatures, *, max_glitch_streak=_MAX_SENTINEL_GLITCH_STREAK):
+    """Filter transient RobStride uint16 negative-temperature wraparound (e.g., 6533.6 C = -20 C)."""
+    valid = {}
+    glitches = {}
+    for name, raw in temperatures.items():
+        value = float(raw)
+        if not math.isfinite(value):
+            raise MotorFeedbackError(f'{name}: non-finite motor temperature {value}°C')
+        if _is_sentinel_temp(value):
+            glitches[name] = value
+        elif value < -30.0:
+            raise MotorFeedbackError(f'{name}: implausible cold motor temperature {value}°C')
+        else:
+            valid[name] = value
+    if glitches and not valid:
+        raise MotorFeedbackError(f'All motor temperature readings hit RobStride sentinel range: {glitches}')
+    return valid, glitches
+
+
 def check_temperatures(temperatures):
     """Keep the existing limit; invalid readings must not bypass protection."""
-    for name, value in temperatures.items():
-        if not math.isfinite(value) or value >= TEMPERATURE_LIMIT_C:
+    valid, _glitches = filter_temperatures(temperatures)
+    for name, value in valid.items():
+        if value >= TEMPERATURE_LIMIT_C:
             raise MotorFeedbackError(f'{name}: motor temperature {value}°C')
 
 
@@ -231,17 +259,21 @@ class FeedbackMonitor:
         states = [self.robot.motors[name].get_state() for name in JOINTS]
         with self.lock:
             self.last_states = tuple(states)
+        raw_temps = {name: state.t_mos for name, state in zip(JOINTS, states) if state is not None}
+        valid_temps, glitch_temps = filter_temperatures(raw_temps)
         faults = [f'{describe_state(name, state)}, fault_flags={received[i+1][1]}'
                   for i, (name, state) in enumerate(zip(JOINTS, states))
                   if received[i+1][1] or state is None or state.status_code != 0
-                  or not math.isfinite(state.t_mos) or state.t_mos >= TEMPERATURE_LIMIT_C]
+                  or not math.isfinite(state.t_mos)
+                  or (name not in glitch_temps and (state.t_mos < -30.0 or state.t_mos >= TEMPERATURE_LIMIT_C))]
         if faults:
             raise RuntimeError('Invalid motor state, fault, or excessive temperature: '+'; '.join(faults))
         position = np.array([math.degrees(s.pos) for s in states], dtype=np.float32)
         if not np.isfinite(position).all():
             raise RuntimeError("Non-finite motor feedback")
-        return position, dict(feedback_age_max=max(ages), temperature_max=max(s.t_mos for s in states),
-                              motor_temperature_c={name: state.t_mos for name, state in zip(JOINTS, states)})
+        return position, dict(feedback_age_max=max(ages), temperature_max=max(valid_temps.values()),
+                              motor_temperature_c=raw_temps,
+                              temperature_glitches_c=glitch_temps)
 
     def refresh_disabled(self):
         """Obtain fresh status ACKs while the disabled motor is not streaming.

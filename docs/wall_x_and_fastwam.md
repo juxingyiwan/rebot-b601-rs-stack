@@ -2,7 +2,7 @@
 
 # Wall-X (`Wall-OSS-0.5`) & FastWAM on ReBot B601-RS
 
-These two tracks are maintained as standalone, CI-verified public repositories with full-resolution video galleries on GitHub Pages. This document summarizes their technical contributions and verified quantitative results.
+These two tracks are maintained as standalone, CI-verified public repositories with full-resolution video galleries on GitHub Pages. This document summarizes their technical contributions and verified results.
 
 ---
 
@@ -13,7 +13,7 @@ These two tracks are maintained as standalone, CI-verified public repositories w
 
 ### 1.1 Real-Time Chunking (Flow RTC) & Real-Robot Deployment
 
-Wall-OSS-0.5 is adapted to the 7-DoF B601-RS with **Flow RTC** for smooth cross-chunk execution (we also fixed a minor train/infer virtual-channel padding mismatch in the pinned `ce2a1ae` baseline; details live in `juxingyiwan/wall-x`).
+Wall-OSS-0.5 is adapted to the encoder-zeroed **6-DoF arm + 1-DoF gripper (`7`-D action)** B601-RS with **Flow RTC** for smooth cross-chunk execution (we also fixed a minor train/infer virtual-channel padding mismatch in the pinned `ce2a1ae` baseline; details live in `juxingyiwan/wall-x`).
 
 | Flow RTC Comparison (left: ON, right: OFF) |
 | :---: |
@@ -21,14 +21,14 @@ Wall-OSS-0.5 is adapted to the 7-DoF B601-RS with **Flow RTC** for smooth cross-
 
 ### 1.2 Real-Robot Tasks & Long-Horizon Lighting Robustness
 
-- **Long-horizon `Unscrew the light bulb`** (`50` demos, `47,093` frames @ `30 Hz`, 12 epochs, effective batch `96`, `step 5892`): evaluated under both standard indoor lighting and strong direct sunlight / shadow / glare perturbation.
+- **Long-horizon `Unscrew the light bulb`** (`50` demos, `47,093` frames @ `30 Hz`, 12 epochs, effective batch `96`, `step 5892`): **`8/10` (`80%`, `n=10`)** under standard indoor lighting, plus qualitative robustness rollouts under strong direct sunlight / shadow / glare perturbation.
 - **3-task tabletop joint policy** (12 epochs, effective batch `64`, `16,000` updates): `Grasp the cube to the bowl`, `Grasp the pen to the box`, `Grasp the cube into the closed top drawer`.
 
 | Unscrew the light bulb (Standard) | Unscrew the light bulb (Sunlight & Glare) |
 | :---: | :---: |
 | [![Unscrew bulb standard](../assets/wall_x/rebot_unscrew_the_light_bulb.gif)](https://juxingyiwan.github.io/wall-x/showcase.html#bulb) | [![Unscrew bulb lighting perturbation](../assets/wall_x/rebot_unscrew_the_light_bulb_lighting.gif)](https://juxingyiwan.github.io/wall-x/showcase.html#bulb-lighting) |
 
-### 1.3 Simulation Benchmarks (LIBERO & RoboTwin 2.0)
+### 1.3 Simulation Benchmarks (LIBERO & RoboTwin 2.0 5-Task Subset)
 
 **LIBERO** (full-parameter fine-tuning, effective batch `128`, seed `10222`, `30K` cosine schedule evaluated at `25K`; `50` trials/task × `10` tasks × `4` suites = `2,000` trials each):
 
@@ -44,7 +44,7 @@ Wall-OSS-0.5 is adapted to the 7-DoF B601-RS with **Flow RTC** for smooth cross-
 
 *Robot-pretrained `Wall-OSS-0.5` converges faster; with sufficient training, both initializations reach comparable final success rates.*
 
-**RoboTwin 2.0** (`5` tasks, `50` clean + `500` randomized demos/task = `2,750` total, effective batch `256`, `30K` updates, `100` expert-valid trials per task & condition):
+**RoboTwin 2.0 (5-task subset)** (`5` tasks out of the full benchmark, `50` clean + `500` randomized demos/task = `2,750` total, effective batch `256`, `30K` updates, `100` expert-valid trials per task & condition):
 
 | Task | Clean | Randomized |
 | --- | :---: | :---: |
@@ -53,16 +53,18 @@ Wall-OSS-0.5 is adapted to the 7-DoF B601-RS with **Flow RTC** for smooth cross-
 | `stack_blocks_three` | `79/100` | `78/100` |
 | `place_shoe` | `97/100` | `96/100` |
 | `put_object_cabinet` | `76/100` | `82/100` |
-| **5-Task Mean** | **`78.0%` (`390/500`)** | **`86.6%` (`433/500`)** |
+| **5-Task Subset Mean** | **`78.0%` (`390/500`)** | **`86.6%` (`433/500`)** |
 
-Gap attribution: Randomized demos account for **`90.8%`** of training frames (unbalanced sampling), and evaluation scenes are not paired across conditions; `open_microwave` (`+18 pp`) and `click_bell` (`+21 pp`) explain **`91%`** (`7.8 pp` of `8.6 pp`) of the gap.
+**Observations & unverified hypotheses**: Randomized demos account for **`90.8%`** of training frames (unbalanced sampling), and evaluation scenes are not paired across conditions; `open_microwave` (`+18 pp`) and `click_bell` (`+21 pp`) account for `7.8 pp` of the `8.6 pp` mean gap (`91%`). Controlled balanced-sampling and paired-seed ablations have not been run to isolate causal attribution.
 
 ---
 
-## 2. FastWAM: World Action Model with 7-D EE-Delta & Guided RTC
+## 2. FastWAM: Base Direct Policy World Action Model with 7-D EE-Delta & Guided RTC
 
 - **Repository**: [`juxingyiwan/fastwam`](https://github.com/juxingyiwan/fastwam) (based on [`yuantianyuan01/FastWAM`](https://github.com/yuantianyuan01/FastWAM) `7faa711`)
 - **Video Showcase**: [https://juxingyiwan.github.io/fastwam/](https://juxingyiwan.github.io/fastwam/)
+
+> **Verification positioning**: Real-robot demonstrations are **qualitative deployment verification** using **direct policy inference without test-time search or MPC**; systematic `k/N` success-rate and chunk-latency benchmarks are pending.
 
 ### Technical Highlights
 

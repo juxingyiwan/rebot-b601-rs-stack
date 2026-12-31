@@ -18,22 +18,40 @@ TEXT_SUFFIXES = {
 }
 
 SENSITIVE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("private_ip", re.compile(
-        r"\b(?:10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d{1,3}\.\d{1,3}\b"
-    )),
     ("secret_or_token", re.compile(
         r"ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|"
         r"AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[bp]-[A-Za-z0-9-]{10,}|"
         r"sk-[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|"
-        r"-----BEGIN [A-Z ]*PRIVATE KEY-----|127\.0\.0\.1:789[07]"
+        r"-----BEGIN [A-Z ]*PRIVATE KEY-----"
     )),
     ("private_host_path", re.compile(
-        r"(?:^|[\s\"'(=:,])/home/(?!runner/)[a-zA-Z0-9._-]+/|/Users/[a-zA-Z0-9._-]+/|C:\\Users\\|/root/"
+        r"(?:^|[\s\"'(=:,])(?:/home/(?!runner/)[a-zA-Z0-9._-]+/|/Users/[a-zA-Z0-9._-]+/|/root/|/srv/|/mnt/|/data/|/opt/|~/|C:\\)"
     )),
     ("excluded_research_ref", re.compile(
         r"(?i)(?:sg|base|spatial)ttt|ACL_[1-6]|acl3_pilot"
     )),
 ]
+
+IPV4_ADDRESS_RE = re.compile(
+    r"(?<!==)(?<!>=)(?<!<=)(?<!~=)(?<!!=)(?<![0-9.vV])"
+    r"(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}"
+    r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
+    r"(?![0-9.])"
+)
+
+DOC_TEMPLATE_LEAK_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("loopback_ip", re.compile(r"\b(?:127\.0\.0\.1|0\.0\.0\.0)\b")),
+    ("host_or_temp_path", re.compile(
+        r"(?:^|[\s\"'(=:,`])(?:/tmp/|/dev/v4l/by-id|/dev/ttyACM|platform-venv|rebot-can0\.lock)|\.cache/evo-rlt"
+    )),
+    ("literal_service_port", re.compile(
+        r"(?<![0-9A-Za-z_])(?<!:):(?:102[4-9]|10[3-9]\d|1[1-9]\d{2}|[2-9]\d{3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-5])\b(?![0-9A-Za-z_:])"
+        r"|\b(?:server_port|monitor_port|display_port|env_port|actor_port|port)\b[\"']?\s*[:=]\s*[\"']?(?:102[4-9]|10[3-9]\d|1[1-9]\d{2}|[2-9]\d{3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-5])\b",
+        re.IGNORECASE,
+    )),
+]
+
+EXPLICIT_TEMP_PATH_RE = re.compile(r"(?:^|[\s\"'(=:,])/tmp/")
 
 BRANDING_PATTERN = re.compile(
     r"\b(?:portfolio|job[- ]hunting|recruiter)\b|求职|作品集|简历|面试",
@@ -58,7 +76,7 @@ REQUIRED_ROOT_FILES = (
 
 REQUIRED_CATEGORY_READMES = (
     "vla+rl/README.md",
-    "agentic_robot/README.md",
+    "rua/README.md",
     "wam/README.md",
     "vla/README.md",
     "tools/README.md",
@@ -66,8 +84,8 @@ REQUIRED_CATEGORY_READMES = (
 
 FULL_PACKAGES = (
     "vla+rl/B601_RS_over_Evo-RLT",
-    "agentic_robot/B601_RS_over_RUA",
-    "agentic_robot/B601_RS_over_XR-Harness",
+    "rua/B601_RS_over_uni-robot-agent",
+    "rua/B601_RS_over_XR-Harness",
     "wam/B601_RS_over_Cosmos-Policy",
 )
 
@@ -124,7 +142,7 @@ def iter_files() -> list[pathlib.Path]:
     for p in sorted(ROOT.rglob("*")):
         if not p.is_file():
             continue
-        if ".git" in p.parts or "__pycache__" in p.parts:
+        if ".git" in p.parts or "__pycache__" in p.parts or ".pytest_cache" in p.parts:
             continue
         if p.resolve() == LOCAL_BLOCKLIST_PATH.resolve():
             continue
@@ -136,6 +154,8 @@ def check_structure() -> list[str]:
     errors: list[str] = []
     if (ROOT / "modules").exists():
         errors.append("[SPEC] Obsolete top-level 'modules/' directory still exists")
+    if (ROOT / "agentic_robot").exists():
+        errors.append("[SPEC] Obsolete top-level 'agentic_robot/' directory still exists; use 'rua/'")
     for rel in REQUIRED_ROOT_FILES + REQUIRED_CATEGORY_READMES:
         if not (ROOT / rel).is_file():
             errors.append(f"[SPEC] Missing required file: {rel}")
@@ -163,7 +183,7 @@ def check_structure() -> list[str]:
 def check_line_endings_and_modes(files: list[pathlib.Path]) -> list[str]:
     errors: list[str] = []
     for p in files:
-        if p.suffix.lower() in (".sh", ".patch"):
+        if p.suffix.lower() in LF_SUFFIXES:
             if b"\r\n" in p.read_bytes():
                 rel = p.relative_to(ROOT).as_posix()
                 errors.append(f"[CRLF] {rel}: must use LF line endings")
@@ -207,11 +227,36 @@ def scan_sensitive(files: list[pathlib.Path]) -> list[str]:
             continue
         txt = p.read_text(encoding="utf-8", errors="replace")
         rel = p.relative_to(ROOT).as_posix()
+        is_patch = p.suffix.lower() == ".patch"
+        is_test = "/tests/" in f"/{rel}" or rel.startswith("tests/")
+        is_doc_or_tpl = (
+            p.suffix.lower() == ".md"
+            or ".example." in p.name
+            or p.name == "config.sh"
+        )
+        is_req = p.name == "requirements.txt"
         for lineno, line in enumerate(txt.splitlines(), 1):
+            if is_patch and line.startswith("-") and not line.startswith("---"):
+                continue
             for label, pat in patterns:
                 m = pat.search(line)
                 if m:
                     errors.append(f"[SENSITIVE:{label}] {rel}:{lineno}: {m.group(0)!r} in {line.strip()[:120]}")
+            if not is_req:
+                for mip in IPV4_ADDRESS_RE.finditer(line):
+                    ip = mip.group(0)
+                    if ip == "127.0.0.1" and is_test:
+                        continue
+                    errors.append(f"[SENSITIVE:ipv4_address] {rel}:{lineno}: {ip!r} in {line.strip()[:120]}")
+            if not is_patch and (p.suffix.lower() in (".sh", ".yml", ".yaml")):
+                mt = EXPLICIT_TEMP_PATH_RE.search(line)
+                if mt:
+                    errors.append(f"[SENSITIVE:temp_path] {rel}:{lineno}: {mt.group(0)!r} in {line.strip()[:120]}")
+            if is_doc_or_tpl:
+                for label, pat in DOC_TEMPLATE_LEAK_PATTERNS:
+                    md = pat.search(line)
+                    if md:
+                        errors.append(f"[SANITIZE:{label}] {rel}:{lineno}: {md.group(0)!r} in {line.strip()[:120]}")
     return errors
 
 

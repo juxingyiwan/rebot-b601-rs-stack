@@ -325,16 +325,19 @@ def _run_gripper_zero_refinement(
     """Refine gripper closure to <=3.0 deg using ZeroGripperServo PI anti-windup when available."""
     try:
         from evo_rlt.adapters.lerobot.rebot.zero_servo import (
+            MAX_REFINEMENT_S,
             ZERO_PRECISION_DEG,
             zero_gripper_session,
         )
     except ImportError:
+        MAX_REFINEMENT_S = 10.0
         ZERO_PRECISION_DEG = 3.0
         zero_gripper_session = None
 
     if zero_gripper_session is not None and getattr(robot, "_homing_zero_servo", None) is None:
+        max_steps = int(round(MAX_REFINEMENT_S * 30))
         with zero_gripper_session(robot) as servo:
-            for step_idx in range(90):
+            for step_idx in range(max_steps):
                 if getattr(robot, "_emergency_disable_requested", False):
                     return
                 robot.send_action(zero_action)
@@ -350,10 +353,13 @@ def _run_gripper_zero_refinement(
                     if step_idx + 1 >= settle_steps:
                         break
                     continue
-                if (
-                    abs(cur_deg) <= ZERO_PRECISION_DEG
-                    and (arrival["stationary"] or step_idx + 1 >= settle_steps)
-                ) or arrival["stalled"]:
+                if arrival["stalled"]:
+                    raise RuntimeError(
+                        f"Gripper zero stalled at {cur_deg:.3f}deg (target=0deg)"
+                    )
+                if abs(cur_deg) <= ZERO_PRECISION_DEG and (
+                    arrival["stationary"] or step_idx + 1 >= settle_steps
+                ):
                     break
         return
 

@@ -5,6 +5,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import json
 import os
 import subprocess
+import tempfile
 import unittest
 import numpy as np
 from action_smoothing import WaypointSmoother
@@ -72,10 +73,26 @@ class SmoothingTests(unittest.TestCase):
         self.assertEqual(cmd.shape,(7,))
         with self.assertRaises(ValueError):s.step(np.full(7,float('nan')),1/30)
 
+    def _make_config_dir(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        cfg_root = Path(tmp.name)
+        (cfg_root / 'tasks').mkdir(parents=True)
+        base = json.loads((ROOT / 'tests/fixtures/real_v0.test.json').read_text())
+        for name, task in (
+            ('grasp_cube_to_bowl', 'Grasp the cube to the bowl'),
+            ('pick_pen', 'Grasp the pen to the box'),
+            ('closed_top_drawer', 'Grasp the cube into the closed top drawer'),
+        ):
+            profile = dict(base, profile=name, task=task)
+            (cfg_root / 'tasks' / f'{name}.json').write_text(json.dumps(profile, indent=2))
+        return str(cfg_root)
+
     def test_launch_defaults_and_environment_cli_precedence(self):
         c=load_profile();args=episode_argv(c,'unused')
         self.assertEqual(args[args.index('--smooth-actions')+1],'false')
-        env=dict(os.environ,SMOOTH_ACTIONS='false',ARM_SPEED_DEG_S='12')
+        cfg_dir=self._make_config_dir()
+        env=dict(os.environ,B601_CONFIG_DIR=cfg_dir,SMOOTH_ACTIONS='false',ARM_SPEED_DEG_S='12')
         r=subprocess.run(['bash',str(ROOT/'compat/run_episode_native.sh'),'drawer','--print-config',
                           '--smooth-actions=true','--arm-speed-deg-s=15'],env=env,
                          capture_output=True,text=True,check=True)
@@ -83,16 +100,17 @@ class SmoothingTests(unittest.TestCase):
         self.assertIs(p['smooth_actions'],True);self.assertEqual(p['arm_speed_deg_s'],15)
         self.assertEqual(p['arm_accel_deg_s2'],c['arm_accel_deg_s2'])
         r=subprocess.run(['bash',str(ROOT/'compat/run_episode_native.sh'),'drawer','--print-config',
-                          '--arm-speed-deg-s=nan'],capture_output=True,text=True)
+                          '--arm-speed-deg-s=nan'],env=env,capture_output=True,text=True)
         self.assertNotEqual(r.returncode,0)
 
     def test_endpoint_preserving_entry_defaults_and_removed_cap(self):
+        cfg_dir=self._make_config_dir()
         for task in ('cube','pen','drawer'):
-            default_env=dict(os.environ);default_env.pop('SMOOTH_ACTIONS',None)
+            default_env=dict(os.environ,B601_CONFIG_DIR=cfg_dir);default_env.pop('SMOOTH_ACTIONS',None)
             result=subprocess.run(['bash',str(ROOT/'compat/run_episode_native.sh'),task,'--print-config'],
                                   env=default_env,capture_output=True,text=True,check=True)
             self.assertFalse(json.loads(result.stdout)['profile']['smooth_actions'])
-            env=dict(os.environ,SMOOTH_ACTIONS='true')
+            env=dict(os.environ,B601_CONFIG_DIR=cfg_dir,SMOOTH_ACTIONS='true')
             result=subprocess.run(['bash',str(ROOT/'compat/run_episode_native.sh'),task,'--print-config'],
                                   env=env,capture_output=True,text=True,check=True)
             resolved=json.loads(result.stdout)

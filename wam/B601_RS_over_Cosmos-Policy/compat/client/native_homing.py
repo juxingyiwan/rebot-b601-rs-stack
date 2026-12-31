@@ -78,10 +78,11 @@ class NativeHome:
         self.robot._b601_home_active = value
 
     def inhibit_home(self, reason):
-        logging.getLogger(__name__).warning("Homing warning (non-blocking): %s", reason)
+        self.robot._native_home_inhibited = reason
+        logging.getLogger(__name__).warning("Homing inhibited: %s", reason)
 
     def _home_feedback(self, *, refresh=False):
-        reason = motor_fault_reason(self.robot, self.monitor)
+        reason = getattr(self.robot, '_native_home_inhibited', None) or motor_fault_reason(self.robot, self.monitor)
         if reason:
             raise HardwareError(str(reason))
         if getattr(self.robot, '_emergency_disable_requested', False):
@@ -234,14 +235,12 @@ class NativeHome:
             else:
                 stable_since = None
             if arrival["stalled"]:
-                logging.getLogger(__name__).warning(
-                    "%s gripper zero stalled at %.3fdeg (target=0deg); continuing",
-                    phase.capitalize(), measured[6],
+                reason = (
+                    f"{phase.capitalize()} gripper zero stalled at {measured[6]:.3f}deg; "
+                    f"target=0deg, no measurable progress for {arrival['no_progress_s']:.2f}s"
                 )
-                self._event("zero_refinement_complete", phase=phase,
-                            measured_physical_deg=measured.tolist(),
-                            **self._last_zero_refinement)
-                return measured.tolist()
+                self.inhibit_home(reason)
+                raise HardwareError(reason)
             if now >= deadline:
                 reason = (
                     f"{phase.capitalize()} zero not reached: arm={arm_error:.3f}deg, "
@@ -253,7 +252,7 @@ class NativeHome:
             time.sleep(1 / 30)
 
     def _native_home(self):
-        """Check the full forward sweep, falling back to official two-stage safe_zero if blocked."""
+        """Check the full forward sweep, then preserve the native finish."""
         from front_home import plan_home, execute_home
         codec = getattr(self, '_home_geometry', None)
         if codec is None:
@@ -261,15 +260,7 @@ class NativeHome:
         if not np.array_equal(self.directions, codec.scale):
             raise HardwareError('Driver direction/scale differs from the audited B601 home geometry')
         measured, _ = self._home_feedback(refresh=True)
-        try:
-            path = plan_home(codec, measured, self.limits)
-        except HardwareError as exc:
-            logging.getLogger(__name__).warning(
-                "Forward-plane planner skipped (%s); falling back to official safe_zero", exc
-            )
-            self._event('home_forward_plan_skipped', phase=(self._home_progress_state or {}).get('phase'),
-                        reason=str(exc))
-            return self._native_arm_home()
+        path = plan_home(codec, measured, self.limits)
         self._event('home_forward_plan', phase=(self._home_progress_state or {}).get('phase'),
                     **path.summary())
         if not path.native:

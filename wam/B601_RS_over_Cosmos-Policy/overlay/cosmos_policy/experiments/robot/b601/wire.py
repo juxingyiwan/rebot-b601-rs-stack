@@ -55,10 +55,10 @@ def decode_request(body, *, allowed_steps=(5,), allowed_tasks=None):
                 wrist_image=decode_rgb(body["wrist_image"]))
 
 
-def validate_response(response, request_id, expected_model_sha256):
+def validate_response(response, request_id, expected_model_sha256, adapter_version="base"):
     if (response.get("schema") != SCHEMA or response.get("request_id") != request_id
             or response.get("model_sha256") != expected_model_sha256
-            or response.get("adapter_version", "base") != "base"):
+            or response.get("adapter_version", "base") != adapter_version):
         raise ValueError("Response identity/model mismatch")
     actions = np.asarray(response["actions"], dtype=np.float32)
     if actions.shape != (16, 7) or not np.isfinite(actions).all():

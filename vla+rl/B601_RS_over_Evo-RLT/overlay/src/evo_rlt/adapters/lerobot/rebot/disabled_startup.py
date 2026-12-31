@@ -120,7 +120,7 @@ def validate_disabled(samples, *, allow_latched):
         raise MotorFeedbackError('Disabled startup requires all seven motors')
     for mid, row in samples.items():
         if row['mode'] != 0:
-            pass
+            raise MotorFeedbackError(f'Motor {mid}: already enabled/non-reset state; startup reset refused')
         if not (math.isfinite(row['vbus']) and 42. <= row['vbus'] <= 52.):
             raise MotorFeedbackError(f'Motor {mid}: abnormal 48 V supply: {row["vbus"]}')
         if not (0 <= row['temperature_c'] < TEMPERATURE_LIMIT_C):
@@ -176,7 +176,7 @@ def prepare_disabled_startup(life):
                 # Keep waiting on the raw detailed fault; it is not success.
                 row['fault'] = 0
         validate_disabled(checked, allow_latched=allow_latched)
-        if first is not None and any(abs(rows[i]['position_deg']-first[i]['position_deg']) > 5.0 for i in rows):
+        if first is not None and any(abs(rows[i]['position_deg']-first[i]['position_deg']) > .5 for i in rows):
             raise MotorFeedbackError('Arm moved during disabled-startup check')
         return rows
     try:

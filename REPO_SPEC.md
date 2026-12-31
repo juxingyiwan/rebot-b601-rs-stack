@@ -9,7 +9,7 @@ Unified layout, packaging, safety, and hygiene contract for the **ReBot B601-RS 
 | Directory | Purpose |
 | --- | --- |
 | `vla+rl/` | Real-robot offline-to-online RL post-training packages (e.g., `B601_RS_over_Evo-RLT/`) |
-| `agentic_robot/` | Hybrid VLM planner + skill/policy orchestration packages (e.g., `B601_RS_over_RUA/`, `B601_RS_over_XR-Harness/`) |
+| `rua/` | Robot-Use Agent (RUA) packages (e.g., `B601_RS_over_uni-robot-agent/`, `B601_RS_over_XR-Harness/`) |
 | `wam/` | World Action Model packages (e.g., `B601_RS_over_Cosmos-Policy/`, `B601_RS_over_FastWAM/`) |
 | `vla/` | VLA fine-tuning & alignment packages (e.g., `B601_RS_over_Wall-OSS-0.5/`) |
 | `tools/` | Standalone hardware, calibration, and reproducibility utilities (e.g., `apriltag_camera_align/`) |
@@ -24,7 +24,7 @@ Algorithm adaptation packages use **`B601_RS_over_<Target>/`**. Every directory 
 
 | Tier | Required Files / Directories | Example |
 | --- | --- | --- |
-| **Full Reproduction Package** | `README.md`, `QUICKSTART.md`, `config.sh`, `patches/PATCH_MANIFEST.md`, `overlay/`, `compat/`, `configs/`, `scripts/install_overlay.sh`, `tests/` | `vla+rl/B601_RS_over_Evo-RLT/`, `agentic_robot/B601_RS_over_RUA/`, `agentic_robot/B601_RS_over_XR-Harness/`, `wam/B601_RS_over_Cosmos-Policy/` |
+| **Full Reproduction Package** | `README.md`, `QUICKSTART.md`, `config.sh`, `patches/PATCH_MANIFEST.md`, `overlay/`, `compat/`, `configs/`, `scripts/install_overlay.sh`, `tests/` | `vla+rl/B601_RS_over_Evo-RLT/`, `rua/B601_RS_over_uni-robot-agent/`, `rua/B601_RS_over_XR-Harness/`, `wam/B601_RS_over_Cosmos-Policy/` |
 | **Lightweight Entry Package** | `README.md`, `QUICKSTART.md` (links directly to standalone public repo & video showcase; avoids duplicating maintained source trees) | `wam/B601_RS_over_FastWAM/`, `vla/B601_RS_over_Wall-OSS-0.5/` |
 | **Standalone Tool Package** | `README.md`, `QUICKSTART.md`, `tests/` | `tools/apriltag_camera_align/` |
 

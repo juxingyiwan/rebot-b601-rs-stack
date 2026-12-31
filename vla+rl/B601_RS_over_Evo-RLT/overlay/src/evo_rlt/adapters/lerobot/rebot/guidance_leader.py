@@ -268,6 +268,9 @@ class DeflectionLeaderRuntime(B601ArmRuntime):
         Motor/communication faults still go through the existing emergency path.
         Only the user-authorized thermal return bypasses the normal home ack.
         """
+        if error is not None or (self.fault is not None and not self.thermal_return_requested):
+            self.robot._native_home_inhibited = str(error or self.fault)
+            self.home_authorized = False
         if self.last_frame is None:
             return
         if self.thermal_return_requested and not self.home_authorized:

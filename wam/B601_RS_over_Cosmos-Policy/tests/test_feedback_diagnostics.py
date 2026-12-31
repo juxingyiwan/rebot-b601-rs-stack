@@ -60,5 +60,16 @@ class MotorDiagnosticsTests(unittest.TestCase):
                      'temperature_c=70.0','fault_flags=4'):
             self.assertIn(text,str(caught.exception))
 
+    def test_robstride_uint16_sentinel_fails_closed(self):
+        from feedback import check_temperatures, MotorFeedbackError
+        temps = {name: 35.0 for name in JOINTS}
+        check_temperatures(temps)
+        temps['shoulder_lift'] = 6533.6
+        with self.assertRaises(MotorFeedbackError):
+            check_temperatures(temps)
+        temps['shoulder_lift'] = 65.0
+        with self.assertRaises(MotorFeedbackError):
+            check_temperatures(temps)
+
 
 if __name__=='__main__':unittest.main()

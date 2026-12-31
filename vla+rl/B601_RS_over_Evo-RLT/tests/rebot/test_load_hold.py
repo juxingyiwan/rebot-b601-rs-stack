@@ -52,7 +52,11 @@ def test_arbitrary_off_path_targets_are_rejected():
 
 def test_asset_tamper_is_rejected_before_runtime(monkeypatch,tmp_path):
     from evo_rlt.adapters.lerobot.rebot import registered_arm
-    root=m.PROJECT_ROOT;selected=json.loads((root/'configs/hardware/rebot_test_pose.json').read_text());rel=selected['selected_pose'];p=json.loads((root/rel).read_text())
+    root=m.PROJECT_ROOT
+    pose_cfg=root/'configs/hardware/rebot_test_pose.json'
+    if not pose_cfg.is_file():
+        pytest.skip('Lab-local rebot_test_pose.json not present in public overlay checkout')
+    selected=json.loads(pose_cfg.read_text());rel=selected['selected_pose'];p=json.loads((root/rel).read_text())
     paths=['configs/hardware/rebot_test_pose.json',rel,p['binding']['zero_reference'],str(Path(rel).parent/p['capture'])]
     for name in paths:
         out=tmp_path/name;out.parent.mkdir(parents=True,exist_ok=True);out.write_bytes((root/name).read_bytes())

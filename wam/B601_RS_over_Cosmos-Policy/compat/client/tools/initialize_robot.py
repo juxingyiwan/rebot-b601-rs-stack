@@ -24,7 +24,10 @@ def execute(options,output,hardware_factory=None):
         from client import ReadOnlyHardware
         hardware_factory=ReadOnlyHardware
     options=validate_options(options)
-    locks=[(ROOT/name).open('a') for name in ('session.lock','control.lock')]
+    from session_lock import resolve_can_lock_path
+    can_lock_path=resolve_can_lock_path()
+    can_lock_path.parent.mkdir(parents=True,exist_ok=True)
+    locks=[(ROOT/name).open('a') for name in ('session.lock','control.lock')] + [can_lock_path.open('a')]
     h=monitor=None;enabled=[];all_enabled=False;previous={}
     report=dict(outcome='not_started',policy_queries=0,calibration_written=False,options=options,errors=[])
     try:

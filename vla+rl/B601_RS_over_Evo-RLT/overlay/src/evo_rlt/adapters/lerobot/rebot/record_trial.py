@@ -136,6 +136,7 @@ class TrialController(PairController):
                 if rows['leader'].get('hold_ready'):break
                 if time.monotonic()>deadline:raise CommandRejected('Trial capture did not settle; automatic home refused')
                 time.sleep(.05)
+            confirm_enter('Confirm hands clear before returning home', heartbeat=heartbeat)
             self.session.runtime_exchange('authorize_home')
             self.return_authorized=True
             self._command_event('trial_operator_home_confirmed',reason=reason,source='terminal_enter')

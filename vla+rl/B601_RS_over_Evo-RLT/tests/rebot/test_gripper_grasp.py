@@ -4,7 +4,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-spec=importlib.util.spec_from_file_location('supported_grasp',Path(__file__).resolve().parents[2]/'scripts/hardware/probe_gripper_grasp.py')
+_script = Path(__file__).resolve().parents[2]/'scripts/hardware/probe_gripper_grasp.py'
+if not _script.is_file():
+    pytest.skip('lab-only scripts/hardware/probe_gripper_grasp.py absent', allow_module_level=True)
+spec=importlib.util.spec_from_file_location('supported_grasp', _script)
 grasp=importlib.util.module_from_spec(spec);spec.loader.exec_module(grasp)
 
 

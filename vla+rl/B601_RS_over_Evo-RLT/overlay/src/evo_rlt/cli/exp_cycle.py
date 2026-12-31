@@ -14,7 +14,7 @@ from typing import Any
 
 DEFAULT_WORKSPACE = Path("runs/cube2box")
 DEFAULT_ACTIVE_LINK = DEFAULT_WORKSPACE / "active"
-DEFAULT_BASE_POLICY = "~/.cache/evo-rlt/models/cube2box_ac_rlt60000_step050000"
+DEFAULT_BASE_POLICY = os.environ.get("EVO_RLT_BASE_POLICY", "")
 DEFAULT_OFFLINE_CACHE = "runs/cube2box/transition_cache_rlt60000_c10_s2"
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{1,79}$")

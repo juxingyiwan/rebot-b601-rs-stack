@@ -49,7 +49,7 @@ class HomeDiagnosticsTests(unittest.TestCase):
                                          ['shoulder_pan', 'gripper'] if arm > 5 else ['gripper'])
                         self.assertEqual(context['last_feedback']['measured_physical_deg'], [arm, 0, 0, 0, 0, 0, gripper])
                         self.assertEqual(events[-1], ('home_failed', context))
-                        self.assertFalse(getattr(robot, '_native_home_inhibited', False))
+                        self.assertTrue(getattr(robot, '_native_home_inhibited', False))
                         self.assertFalse(report['ok'])
                     self.assertEqual(len(fixture.native_calls), 1)
                     self.assertEqual(report['arm_tolerance_deg'], 5.)
@@ -71,6 +71,33 @@ class HomeDiagnosticsTests(unittest.TestCase):
             with self.assertLogs('native_homing', level=logging.INFO) as logs:
                 self.short_home(robot, monitor, lambda *a, **k: None, {})
         self.assertTrue(any('Homing startup/verify_zero' in message for message in logs.output))
+
+    def test_gripper_stall_inhibits_home_and_raises(self):
+        from native_homing import HardwareError
+        _, robot, monitor = self.fixed_feedback(0, 8.0)
+        clock = [0.0]
+        def fake_mono():
+            return clock[0]
+        def fake_sleep(dt):
+            clock[0] += max(float(dt), 0.1)
+        report = {}
+        with patch('native_homing.time.monotonic', side_effect=fake_mono), \
+             patch('native_homing.time.sleep', side_effect=fake_sleep), \
+             patch('zero_servo.time.monotonic', side_effect=fake_mono):
+            with self.assertRaises(HardwareError):
+                home_before_policy(robot, monitor, lambda *a, **k: None, report, phase='shutdown')
+        self.assertTrue(getattr(robot, '_native_home_inhibited', False))
+        self.assertFalse(report['ok'])
+
+    def test_front_home_failure_never_falls_back_to_native_home(self):
+        from native_homing import HardwareError
+        from front_home import plan_home
+        from home_geometry import B601HomeGeometry
+        codec = B601HomeGeometry()
+        limits = [(-10, 10)] * 6 + [(0, 270)]
+        measured = np.array([15.0, 0, 0, 0, 0, 0, 0], dtype=float)
+        with self.assertRaises(HardwareError):
+            plan_home(codec, measured, limits)
 
 
 if __name__ == '__main__':

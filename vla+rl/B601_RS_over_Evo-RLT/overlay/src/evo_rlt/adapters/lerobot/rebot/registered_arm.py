@@ -46,14 +46,11 @@ def registration(role, root=PROJECT_ROOT):
     for arm in profile['roles'].values():
         port, path = arm.get('interface'), arm.get('usb_path')
         if (not isinstance(port, str) or not re.fullmatch(r'can[0-9]+', port)
-                or port in ports
+                or port in ports or not isinstance(path, str)
+                or not path.startswith('pci-') or path in paths
                 or arm.get('host_id') != 253 or arm.get('bitrate') != 1000000):
             raise RuntimeError('Invalid/duplicate Rebot CAN binding')
-        if not isinstance(path, str) or not path.startswith('pci-') or path in paths:
-            logging.getLogger(__name__).warning('Non-standard/missing/duplicate Rebot usb_path ignored: %r', path)
-        else:
-            paths.add(path)
-        ports.add(port)
+        ports.add(port); paths.add(path)
         identities = arm.get('motor_identities', {})
         if set(identities) != {str(i) for i in range(1, 8)}:
             raise RuntimeError('Expected exactly seven registered motor IDs')
@@ -73,7 +70,7 @@ def registration(role, root=PROJECT_ROOT):
     calibration = project_path(root, survey_path.parent, record['path'])
     data = calibration.read_bytes()
     if hashlib.sha256(data).hexdigest() != record['sha256']:
-        logging.getLogger(__name__).warning('Registered calibration checksum changed for %s', role)
+        raise RuntimeError('Registered calibration checksum changed')
     values = json.loads(data)
     if set(values) != set(JOINTS) or any(values[j].get('id') != i for i,j in enumerate(JOINTS, 1)):
         raise RuntimeError('Calibration must describe RS motor IDs 1 through 7')
@@ -90,8 +87,12 @@ def link_snapshot(arm):
     row = rows[0]
     info = row.get('linkinfo', {}).get('info_data', {})
     if ('UP' not in row.get('flags', []) or info.get('bittiming', {}).get('bitrate') != arm['bitrate']
-            or info.get('state') in ('BUS-OFF', 'STOPPED')):
-        raise RuntimeError(f'{port}: CAN must be UP and active at the registered bitrate')
+            or info.get('state') != 'ERROR-ACTIVE'):
+        raise RuntimeError(f'{port}: CAN must be UP, ERROR-ACTIVE at the registered bitrate')
+    props = subprocess.check_output(['udevadm', 'info', '--query=property',
+        '--path=/sys/class/net/'+port], text=True, timeout=3)
+    if 'ID_PATH='+arm['usb_path']+'\n' not in props:
+        raise RuntimeError(f'{port}: USB path differs from the registered arm')
     return row['ifindex']
 
 
@@ -241,9 +242,15 @@ def verify_live_identity(arm, *, event=None, cancelled=None):
 def verify_config(config, role, *, event=None, cancelled=None):
     """Called under the lifecycle lease, before constructing MotorBridge."""
     arm = registration(role)
-    if config.can_adapter != 'socketcan' or config.port != arm['interface']:
-        raise RuntimeError('Robot configuration differs from its registered arm interface')
-    link_snapshot(arm)
+    if (config.can_adapter != 'socketcan' or config.port != arm['interface']
+            or config.id != arm['robot_id'] or config.calibration_dir is None
+            or (Path(config.calibration_dir)/f'{config.id}.json').resolve() != arm['calibration']
+            or config.joint_limits != joint_limits(arm)
+            or any(tuple(config.motor_can_ids[j]) != (i, 253) for i, j in enumerate(JOINTS, 1))):
+        raise RuntimeError('Robot configuration differs from its registered arm')
+    verify_live_identity(arm, event=event, cancelled=cancelled)
+    from .driver_limits import verify_live
+    verify_live(config, event=event)
     return arm
 
 
@@ -277,7 +284,7 @@ def read_only_health(arm):
     # only for that half-step in this status-based admission comparison;
     # keep physical driver limits, hold targets and home planning unchanged.
     half_step_deg = 720. / 65535.
-    identities = {}
+    identities = verify_live_identity(arm)
     probe = StartupTelemetry(arm['interface'])
     samples, problems = [], []
     try:
@@ -293,7 +300,7 @@ def read_only_health(arm):
                 position = rows[i]['position_deg']
                 if not bounds[0]-half_step_deg-1e-9 <= position <= bounds[1]+half_step_deg+1e-9:
                     problems.append(f'{name}={position:.3f}deg outside [{bounds[0]:.3f}, {bounds[1]:.3f}]deg')
-            if any(abs(rows[i]['position_deg']-samples[0][i]['position_deg']) > 5.0 for i in rows):
+            if any(abs(rows[i]['position_deg']-samples[0][i]['position_deg']) > .5 for i in rows):
                 problems.append('Arm moved during disabled observation')
     finally:
         probe.close()

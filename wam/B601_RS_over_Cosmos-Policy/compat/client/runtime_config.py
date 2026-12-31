@@ -1,8 +1,10 @@
 """The accepted real-v0 launch profile; no hardware imports or side effects."""
+import ipaddress
 import json
 import math
 import os
 from pathlib import Path
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent
 
@@ -98,6 +100,26 @@ def resolve_checkpoint_profile(path=None, checkpoint_step=None):
                      '; available steps: '+', '.join(map(str,sorted(available))))
 
 
+def _is_loopback_http_endpoint(endpoint):
+    if not isinstance(endpoint, str) or "<" in endpoint or ">" in endpoint:
+        return False
+    parsed = urlparse(endpoint)
+    if parsed.scheme != "http" or not parsed.hostname:
+        return False
+    try:
+        port = parsed.port
+    except ValueError:
+        return False
+    if port is None or not 1 <= port <= 65535:
+        return False
+    if parsed.hostname == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(parsed.hostname).is_loopback
+    except ValueError:
+        return False
+
+
 def load_profile(path=None, *, require_model=True):
     source = Path(path or os.environ.get('B601_CLIENT_CONFIG') or _default_config_path())
     config = json.loads(source.read_text())
@@ -116,8 +138,8 @@ def load_profile(path=None, *, require_model=True):
             raise ValueError('Current real-v0 baseline changed: '+name)
     if config.get('execution_mode') != 'serial':
         raise ValueError('execution_mode must be serial; the asynchronous entry is archived')
-    if not config['endpoint'].startswith('http://127.0.0.1:'):
-        raise ValueError('Use the robot-local direct tunnel endpoint')
+    if not _is_loopback_http_endpoint(config.get('endpoint')):
+        raise ValueError('Use a robot-local loopback HTTP tunnel endpoint (http://localhost:<port> or loopback IP)')
     if not isinstance(config.get('task'), str) or not config['task'].strip():
         raise ValueError('Specify the task from the deployed model bundle')
     if type(config.get('checkpoint_step')) is not int or config['checkpoint_step']<1:

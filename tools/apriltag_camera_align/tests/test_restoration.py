@@ -21,7 +21,7 @@ def observation(camera_shift=0, object_shift=None, missing=(), duplicate=None):
     layout = load_layout(LAYOUT)
     camera = np.eye(4)
     camera[:3,:3] = from_rpy([175,3,2])
-    camera[:3,3] = [.22+camera_shift,-.12,.9]
+    camera[:3,3] = [.22+camera_shift,-.12,.80]
     camera_from_root = inverse(camera)
     corners, ids = [], []
     for spec in layout['markers']:

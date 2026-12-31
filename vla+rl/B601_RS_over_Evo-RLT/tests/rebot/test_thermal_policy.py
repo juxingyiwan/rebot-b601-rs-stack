@@ -98,3 +98,14 @@ def test_terminal_wait_at_normal_end_also_obeys_automatic_thermal_return(tmp_pat
         with pytest.raises(ThermalReturnRequired):pair.capture_for_home()
         assert order==['capture_hold','automatic-return']
     finally:pair.command_journal.close()
+
+
+def test_robstride_uint16_sentinel_filtered_without_masking_overheat():
+    temps = {'shoulder_lift': 6533.6, 'elbow_flex': 40.0}
+    valid, glitches = feedback.filter_temperatures(temps)
+    assert 'shoulder_lift' in glitches and valid == {'elbow_flex': 40.0}
+    feedback.check_temperatures(temps)
+    with pytest.raises(feedback.MotorFeedbackError):
+        feedback.check_temperatures({'shoulder_lift': 6533.6, 'elbow_flex': 70.0})
+    with pytest.raises(feedback.MotorFeedbackError):
+        feedback.check_temperatures({'shoulder_lift': 6533.6})

@@ -127,7 +127,7 @@ class HomingLifecycle:
                 return True
             except BaseException as exc:
                 self.failure = f'{type(exc).__name__}: {exc}'
-                logging.getLogger(__name__).warning('Native home warning (non-blocking): %s', self.failure)
+                self.robot._native_home_inhibited = self.failure
                 self.emit('home_failed', reason=reason, error=self.failure, result=result)
                 raise HomingFailed(self.failure) from exc
             finally:
@@ -197,9 +197,19 @@ class HomingLifecycle:
                 if robot.bus is not None and self.ready:
                     try:
                         self.home('shutdown')
-                    except BaseException as exc:
-                        logging.getLogger(__name__).warning('Shutdown home failed (%s); disabling motors cleanly', exc)
-                        self.emit('home_warning', error=str(exc))
+                    except BaseException:
+                        from .feedback import MotorFeedbackError
+                        from .native_homing import HomingTimeout
+                        while True:
+                            try:
+                                self._hold_after_failed_home()
+                            except (MotorFeedbackError, HomingTimeout):
+                                raise
+                            except BaseException as exc:
+                                # A Python/logging/shape error is not evidence
+                                # that cutting torque is safe. Preserve ownership.
+                                self.emit('software_fault_exit_blocked', error=str(exc))
+                            time.sleep(.1)
                 elif robot.bus is None and self.enabled:
                     raise HomingFailed('Motor connection unavailable; home/disable cannot be confirmed')
                 elif robot.bus is not None and self.enabled:
@@ -221,9 +231,6 @@ class HomingLifecycle:
                         self.emit('disable_started', zero_verified=home_error is None and self.ready)
                         for name in reversed(self.enabled):
                             attempt('disable '+name, robot.motors[name].disable)
-                        for name, motor in robot.motors.items():
-                            if hasattr(motor, 'clear_error'):
-                                attempt('clear_error '+name, motor.clear_error)
                         if self.monitor is not None:
                             attempt('feedback monitor', self.monitor.close)
                         bus = robot.bus
@@ -275,11 +282,9 @@ class ReleaseGuard:
                 return self._lifecycle.disconnect()
             return release
         if name == 'clear_error':
-            def fault_reset(*args, **kwargs):
-                if self._lifecycle.release_authorized:
-                    return operation(*args, **kwargs)
+            def reject_fault_reset(*args, **kwargs):
                 raise CommandRejected('Fault clearing is restricted to verified disabled-startup preflight')
-            return fault_reset
+            return reject_fault_reset
         if name in ('enable', 'enable_all', 'ensure_mode'):
             def enable(*args, **kwargs):
                 if not self._lifecycle.enable_authorized or self._lifecycle.closing:
@@ -328,8 +333,8 @@ def measured_hold_action(robot, measured):
     if len(outside):
         detail = '; '.join(f'{JOINTS[i]}={target[i]:.3f}deg outside '
                           f'[{limits[i,0]:.3f}, {limits[i,1]:.3f}]deg' for i in outside)
-        logging.getLogger(__name__).warning('Clipping measured hold target to driver limits: %s', detail)
-        target = np.clip(target, limits[:,0], limits[:,1])
+        raise MotorFeedbackError('Measured pose cannot be held within driver limits: '+detail+
+                                 '; refusing automatic clipping or zero-calibration changes')
     return dict(zip((j+'.pos' for j in JOINTS), (target/directions).tolist()))
 
 
@@ -436,35 +441,33 @@ def make_follower(config, event=None, *, lock_owned=False, startup_reason='start
                 self.bus = ReleaseGuard(self.bus, life)
                 self.motors = {name: ReleaseGuard(motor, life, name) for name,motor in self.motors.items()}
                 self._build_gravity_pairing()
-                from motorbridge import Mode
-                self.bus._inner.disable_all()
+                # Measured-hold-before-enable sequence: do not call the
+                # native configure()->disable_all() startup shortcut.
                 with protect_cleanup(), homing_deadline(8.):
                     from .disabled_startup import prepare_disabled_startup
-                    try:
-                        prepare_disabled_startup(life)
-                    except Exception as exc:
-                        logging.getLogger(__name__).warning('Disabled startup check warning: %s', exc)
+                    prepare_disabled_startup(life)
                 if stop_event is not None and stop_event.is_set():
                     raise CommandRejected('Cancelled before motor enable')
                 with protect_cleanup(), homing_deadline(5.):
+                    measured, health = life.feedback().refresh_disabled()
+                    if accept_current_zero_once:
+                        check_existing_zero(measured)
+                    if startup_temperature_limit_c is not None:
+                        temp_max = float(health['temperature_max'])
+                        if not math.isfinite(temp_max) or temp_max >= float(startup_temperature_limit_c):
+                            raise CommandRejected(
+                                f'Cool all motors below {float(startup_temperature_limit_c):g} C before enabling supported guidance'
+                            )
+                    for motor in self.motors.values():
+                        if motor.robstride_get_param_i8(0x7005, 100) != 0:
+                            raise RuntimeError('Expected existing MIT mode; refusing automatic mode switch')
+                    probe = probe_scope(self)
+                    if probe is not None:
+                        probe.check_startup_pose(measured)  # Recheck after leases/identity, BEFORE enable.
+                    holding = measured_hold_action(self, measured)
                     life.enable_authorized = True
                     cameras, self.cameras = self.cameras, {}
                     try:
-                        for motor in self.motors.values():
-                            motor.ensure_mode(Mode.MIT)
-                        measured, health = life.feedback().refresh_disabled()
-                        if accept_current_zero_once:
-                            check_existing_zero(measured)
-                        if startup_temperature_limit_c is not None:
-                            temp_max = float(health['temperature_max'])
-                            if not math.isfinite(temp_max) or temp_max >= float(startup_temperature_limit_c):
-                                raise CommandRejected(
-                                    f'Cool all motors below {float(startup_temperature_limit_c):g} C before enabling supported guidance'
-                                )
-                        probe = probe_scope(self)
-                        if probe is not None:
-                            probe.check_startup_pose(measured)  # Recheck after leases/identity, BEFORE enable.
-                        holding = measured_hold_action(self, measured)
                         self.send_action(holding)
                         for name in JOINTS:
                             life.enabled.append(name)

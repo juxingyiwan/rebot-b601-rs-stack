@@ -61,6 +61,8 @@ def test_manual_entry_ignores_old_policy_anchor_and_keeps_model_support(monkeypa
 def test_recording_plan_validates_actual_manual_gains_before_runtime(tmp_path,field,value):
     from evo_rlt.cli.rebot_plan import recording_plan
     root=Path(__file__).resolve().parents[2]
+    if not (root / 'configs/hardware/dual_rebot_record.json').is_file():
+        pytest.skip("lab-only dual_rebot_record.json absent")
     for rel in ['configs/hardware','assets/calibration']:
         shutil.copytree(root/rel,tmp_path/rel,dirs_exist_ok=True)
     setup=tmp_path/'configs/hardware/dual_rebot_record.json';cameras=json.loads(setup.read_text())['cameras']

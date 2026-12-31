@@ -23,7 +23,7 @@ def preflight():
         try:
             return {role: read_only_health(registration(role)) for role in ('follower', 'leader')}
         except IdentityMismatchError as exc:
-            directory=runtime_runs_root()/'rebot_preflight'/str(time.time_ns())
+            directory=runtime_runs_root(PROJECT_ROOT)/'rebot_preflight'/str(time.time_ns())
             directory.mkdir(parents=True,exist_ok=False)
             (directory/'identity_failure.json').write_text(json.dumps(dict(
                 error=str(exc),evidence=exc.evidence,motion_admitted=False),indent=2)+'\n')

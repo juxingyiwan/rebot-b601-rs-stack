@@ -17,8 +17,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.fixture
 def registry(tmp_path):
-    for rel in ('configs/hardware/dual_rebot_identity.json',
-                'assets/calibration/dual_rebot', 'assets/calibration/b601_rs_rebot102/follower1'):
+    required = ('configs/hardware/dual_rebot_identity.json',
+                'assets/calibration/dual_rebot', 'assets/calibration/b601_rs_rebot102/follower1')
+    missing = [rel for rel in required if not (ROOT / rel).exists()]
+    if missing:
+        pytest.skip(f"lab-only hardware registry files absent: {missing}")
+    for rel in required:
         source, dest = ROOT/rel, tmp_path/rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         if source.is_dir(): shutil.copytree(source, dest)

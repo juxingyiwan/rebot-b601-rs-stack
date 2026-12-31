@@ -95,14 +95,13 @@ def plan_home(codec, measured, limits):
         raise HardwareError("Forward home requires the audited base_link/gripper_end frames")
     start = np.clip(measured[:6], *limits[:6].T)
     if np.max(np.abs(start - measured[:6])) > 2.0:
-        logging.getLogger(__name__).warning("Forward home start is more than 2deg outside driver limits; using clipped start")
+        raise HardwareError("Forward home start is more than 2deg outside driver limits")
     radii = _joint_reaches(codec)
     initial_xyz = tool_positions(codec, measured[:6])
     zero_xyz = tool_positions(codec, np.zeros(6))
     inner = FORWARD_LIMIT_M - CLEARANCE_M
     if zero_xyz[0] >= inner:
-        logging.getLogger(__name__).warning("Calibrated arm zero has no forward-plane clearance; falling back to native home")
-        return HomePath(start, np.zeros(6), True, 0.0, float(initial_xyz[0]), float(initial_xyz[0]), float(initial_xyz[0]))
+        raise HardwareError("Calibrated arm zero has no forward-plane clearance")
 
     def inspect(points, *, keep_height=False):
         points = np.vstack((measured[:6], points))
@@ -157,8 +156,7 @@ def plan_home(codec, measured, limits):
                        math.sqrt(float(np.max(acceleration)) /
                                  (MAX_ACCEL_DEG_S2 - MAX_SPEED_DEG_S * RATE_SLEW_S)))
         return HomePath(start, bend, False, duration, native_peak, peak, float(initial_xyz[0]))
-    logging.getLogger(__name__).warning("No continuous inward home found for the 0.50m forward plane; falling back to native home")
-    return HomePath(start, np.zeros(6), True, 0.0, native_peak, native_peak, float(initial_xyz[0]))
+    raise HardwareError("No continuous inward home found for the 0.50m forward plane; no arm trajectory dispatched")
 
 
 def execute_home(adapter, codec, path):

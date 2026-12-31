@@ -103,11 +103,8 @@ def test_invalid_geometry_or_input_fails_before_motion(codec, bad):
         bounds[0] = [1, 100]
     else:
         codec.fk.chain[0][0][0, 3] += 2
-    if bad == 'unreachable_zero':
-        assert front_home.plan_home(codec, measured, bounds).native
-    else:
-        with pytest.raises(HardwareError):
-            front_home.plan_home(codec, measured, bounds)
+    with pytest.raises(HardwareError):
+        front_home.plan_home(codec, measured, bounds)
 
 
 
@@ -230,8 +227,8 @@ def test_no_feasible_path_dispatches_no_arm_targets(codec, monkeypatch):
     robot.safe_zero = Mock(wraps=orig_safe_zero)
     codec.fk = BlockedFK()
     result = disconnect_with_reset(robot, lambda *a, **kw: None)
-    assert result['ok']
-    robot.safe_zero.assert_called_once_with(exit_on_complete=False)
+    assert not result['ok']
+    robot.safe_zero.assert_not_called()
     assert sum(k == 'disable' for k, _ in calls) == 7
 
 

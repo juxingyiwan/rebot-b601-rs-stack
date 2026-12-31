@@ -52,6 +52,7 @@ jobs:
         working-directory: wam/B601_RS_over_Cosmos-Policy
         env:
           PYTHONPATH: compat/client:tests
+          B601_CLIENT_CONFIG: ${{ github.workspace }}/wam/B601_RS_over_Cosmos-Policy/tests/fixtures/real_v0.test.json
           CUDA_VISIBLE_DEVICES: ""
         run: |
           python -m pytest -q \
@@ -68,6 +69,50 @@ jobs:
             tests/test_unfiltered_actions.py \
             tests/test_zero_servo.py
 
+  evo-rlt-pure-python-tests:
+    name: Evo-RLT B601 Pure-Python Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Clone pinned Evo-RLT baseline
+        run: |
+          mkdir -p "${{ runner.temp }}/Evo-RLT"
+          git init "${{ runner.temp }}/Evo-RLT"
+          git -C "${{ runner.temp }}/Evo-RLT" remote add origin https://github.com/MINT-SJTU/Evo-RLT.git
+          if git -C "${{ runner.temp }}/Evo-RLT" fetch --depth 1 origin 43ae17afc9a4eeac9d844a3aeafa5950b6c67a9d; then
+            git -C "${{ runner.temp }}/Evo-RLT" checkout FETCH_HEAD
+          else
+            echo "[warn] shallow fetch failed; falling back to pinned commit tarball"
+            curl -fsSL https://github.com/MINT-SJTU/Evo-RLT/archive/43ae17afc9a4eeac9d844a3aeafa5950b6c67a9d.tar.gz \
+              | tar -xz --strip-components=1 -C "${{ runner.temp }}/Evo-RLT"
+          fi
+      - name: Apply and verify B601-RS overlay & patch
+        env:
+          EVO_RLT_REPO: ${{ runner.temp }}/Evo-RLT
+        run: |
+          bash vla+rl/B601_RS_over_Evo-RLT/scripts/install_overlay.sh
+          bash vla+rl/B601_RS_over_Evo-RLT/scripts/install_overlay.sh --check
+      - name: Install pure-Python dependencies
+        run: pip install numpy scipy pyyaml pytest
+      - name: Run hardware-free B601 safety & guardrail tests
+        working-directory: ${{ runner.temp }}/Evo-RLT
+        env:
+          PYTHONPATH: ${{ runner.temp }}/Evo-RLT/src:${{ runner.temp }}/Evo-RLT
+          CUDA_VISIBLE_DEVICES: ""
+        run: |
+          python -m pytest -q \
+            tests/rebot/test_disabled_startup.py \
+            tests/rebot/test_driver_limits.py \
+            tests/rebot/test_identity.py \
+            tests/rebot/test_identity_quiet.py \
+            tests/rebot/test_lifecycle.py \
+            tests/rebot/test_owner_session.py \
+            tests/rebot/test_thermal_policy.py \
+            -k "not test_real_configs_are_identical_for_ranges_temperature_and_torque"
+
   uni-robot-agent-b601-tests:
     name: uni-robot-agent B601 Integration Tests
     runs-on: ubuntu-latest
@@ -78,20 +123,21 @@ jobs:
           python-version: "3.12"
       - name: Clone pinned uni-robot-agent baseline
         run: |
-          git clone https://github.com/Open-RUA/uni-robot-agent.git /tmp/uni-robot-agent
-          git -C /tmp/uni-robot-agent checkout 96c72ba9dc6f840deac8ff5cba001c91f4100bd2
+          git clone https://github.com/Open-RUA/uni-robot-agent.git "${{ runner.temp }}/uni-robot-agent"
+          git -C "${{ runner.temp }}/uni-robot-agent" checkout 96c72ba9dc6f840deac8ff5cba001c91f4100bd2
       - name: Apply and verify B601-RS overlay & patch
         env:
-          RUA_REPO: /tmp/uni-robot-agent
+          RUA_REPO: ${{ runner.temp }}/uni-robot-agent
         run: |
-          bash agentic_robot/B601_RS_over_RUA/scripts/install_overlay.sh
-          bash agentic_robot/B601_RS_over_RUA/scripts/install_overlay.sh --check
+          bash rua/B601_RS_over_uni-robot-agent/scripts/install_overlay.sh
+          bash rua/B601_RS_over_uni-robot-agent/scripts/install_overlay.sh --check
       - name: Install pure-Python dependencies
         run: pip install numpy pillow pydantic jsonschema httpx fastapi uvicorn rich python-multipart pytest
       - name: Run hardware-free B601 kinematics, safety, integration & hybrid tests
-        working-directory: /tmp/uni-robot-agent
+        working-directory: ${{ runner.temp }}/uni-robot-agent
         env:
-          PYTHONPATH: /tmp/uni-robot-agent
+          PYTHONPATH: ${{ runner.temp }}/uni-robot-agent
+          B601_HOMING_CLIENT_DIR: ${{ github.workspace }}/wam/B601_RS_over_Cosmos-Policy/compat/client
           CUDA_VISIBLE_DEVICES: ""
         run: |
           python -m pytest -q \
@@ -110,26 +156,27 @@ jobs:
           python-version: "3.12"
       - name: Clone pinned XR-Harness baseline
         run: |
-          mkdir -p /tmp/xr-harness
-          git init /tmp/xr-harness
-          git -C /tmp/xr-harness remote add origin https://github.com/X-Square-Robot/xr-harness.git
-          if git -C /tmp/xr-harness fetch --depth 1 origin 4156958d06ce5a6acf6c74662d5933430df7d534; then
-            git -C /tmp/xr-harness checkout FETCH_HEAD
+          mkdir -p "${{ runner.temp }}/xr-harness"
+          git init "${{ runner.temp }}/xr-harness"
+          git -C "${{ runner.temp }}/xr-harness" remote add origin https://github.com/X-Square-Robot/xr-harness.git
+          if git -C "${{ runner.temp }}/xr-harness" fetch --depth 1 origin 4156958d06ce5a6acf6c74662d5933430df7d534; then
+            git -C "${{ runner.temp }}/xr-harness" checkout FETCH_HEAD
           else
             echo "[warn] shallow fetch failed; falling back to pinned commit tarball"
             curl -fsSL https://github.com/X-Square-Robot/xr-harness/archive/4156958d06ce5a6acf6c74662d5933430df7d534.tar.gz \
-              | tar -xz --strip-components=1 -C /tmp/xr-harness
+              | tar -xz --strip-components=1 -C "${{ runner.temp }}/xr-harness"
           fi
       - name: Apply and verify B601-RS overlay
         env:
-          XR_HARNESS_REPO: /tmp/xr-harness
+          XR_HARNESS_REPO: ${{ runner.temp }}/xr-harness
         run: |
-          bash agentic_robot/B601_RS_over_XR-Harness/scripts/install_overlay.sh
-          bash agentic_robot/B601_RS_over_XR-Harness/scripts/install_overlay.sh --check
+          bash rua/B601_RS_over_XR-Harness/scripts/install_overlay.sh
+          bash rua/B601_RS_over_XR-Harness/scripts/install_overlay.sh --check
       - name: Install pure-Python dependencies
-        run: pip install /tmp/xr-harness/rap-runtime numpy pillow pydantic pytest
+        run: pip install "${{ runner.temp }}/xr-harness/rap-runtime" numpy pillow pydantic pytest
       - name: Run hardware-free XR-Harness B601 tests
         env:
-          PYTHONPATH: /tmp/xr-harness/adapters
+          PYTHONPATH: ${{ runner.temp }}/xr-harness/adapters
+          B601_STATION_EXAMPLE_CONFIG: ${{ github.workspace }}/rua/B601_RS_over_XR-Harness/configs/station.example.json
           CUDA_VISIBLE_DEVICES: ""
-        run: python -m pytest -q /tmp/xr-harness/tests/rebot_b601_rap
+        run: python -m pytest -q "${{ runner.temp }}/xr-harness/tests/rebot_b601_rap"

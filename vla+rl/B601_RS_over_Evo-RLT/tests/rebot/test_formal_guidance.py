@@ -147,7 +147,10 @@ def test_soft_fault_cleanup_preserves_support_instead_of_disabling_or_homing(mon
 
 
 def test_pending_formal_profile_rejects_before_loading_any_calibration():
+    from pathlib import Path
     from evo_rlt.adapters.lerobot.rebot.guidance_profile import read_profile,load_commissioned
+    if not (Path(__file__).resolve().parents[2]/'configs/hardware/dual_rebot_deflection_pending.json').is_file():
+        pytest.skip('Lab-local dual_rebot_deflection_pending.json not present in public overlay checkout')
     profile=read_profile('configs/hardware/dual_rebot_deflection_pending.json')
     assert profile['controller']==accepted_parameters()['controller']
     assert profile['calibration_run'] is None and not profile['commissioned']

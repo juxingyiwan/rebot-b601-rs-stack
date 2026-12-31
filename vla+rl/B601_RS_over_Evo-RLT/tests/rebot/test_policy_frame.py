@@ -15,12 +15,17 @@ ROOT=Path(__file__).resolve().parents[2]
 
 @pytest.fixture
 def registry(tmp_path):
+    missing = [rel for rel in ['configs/hardware', 'assets/calibration'] if not (ROOT / rel).exists()]
+    if missing:
+        pytest.skip(f"lab-only hardware registry dirs absent: {missing}")
     for rel in ['configs/hardware','assets/calibration']:
         shutil.copytree(ROOT/rel,tmp_path/rel,dirs_exist_ok=True)
     return tmp_path
 
 
 def test_actual_zero_record_preserves_asymmetric_observation_action_units():
+    if not (ROOT / 'configs/hardware/dual_rebot_identity.json').is_file():
+        pytest.skip("lab-only dual_rebot_identity.json absent")
     frame=load_policy_frame(ROOT)
     old=np.array(frame.offset_deg)
     np.testing.assert_allclose(frame.observation([0.]*7),old)
@@ -125,6 +130,8 @@ def test_recording_plan_apply_zero_offset_false_and_config_flags(tmp_path):
     from types import SimpleNamespace as NS
     from evo_rlt.cli.rebot_plan import recording_plan
 
+    if not (ROOT / 'configs/hardware/dual_rebot_record.json').is_file():
+        pytest.skip("lab-only dual_rebot_record.json absent")
     for rel in ['configs/hardware', 'assets/calibration']:
         shutil.copytree(ROOT / rel, tmp_path / rel, dirs_exist_ok=True)
     setup = tmp_path / 'configs/hardware/dual_rebot_record.json'
@@ -182,6 +189,9 @@ def test_recording_plan_apply_zero_offset_false_and_config_flags(tmp_path):
 def test_online_replay_refuses_mixing_zero_offset_and_legacy_frames(tmp_path):
     from evo_rlt.adapters.lerobot.record.online_replay import RecordingOnlineReplay
     from evo_rlt.adapters.lerobot.record.annotations import SOURCE_HUMAN
+
+    if not (ROOT / 'configs/hardware/dual_rebot_identity.json').is_file():
+        pytest.skip("lab-only dual_rebot_identity.json absent")
 
     class Policy:
         config = type('Config', (), dict(device='cpu', use_amp=False, chunk_length=2, action_dim=7))()

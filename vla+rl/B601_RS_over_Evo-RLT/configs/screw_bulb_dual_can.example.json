@@ -1,8 +1,8 @@
 {
   "schema": "evo-rlt.dual-can-recording-plan.v1",
   "policy_path": "runs/screw_bulb/active/policy_current",
-  "vla_path": "~/.cache/evo-rlt/models/screw_bulb_wall_oss_05_sft_step005892",
-  "rl_token_path": "~/.cache/evo-rlt/models/screw_bulb_rlt_encoder_step010000",
+  "vla_path": "<PATH_TO_VLA_CHECKPOINT>",
+  "rl_token_path": "<PATH_TO_RL_TOKEN_CHECKPOINT>",
   "setup_json": "configs/hardware/dual_rebot_record.json",
   "manual_profile": "configs/hardware/dual_rebot_deflection_pending.json",
   "data_root": "runs/screw_bulb/active",
